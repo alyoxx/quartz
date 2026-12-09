@@ -9,6 +9,7 @@ export const GITHUB_INSTALL_COMMAND = `curl -fsSL ${GITHUB_RAW_INSTALL_URL} | ba
 export interface GitHubRepoKit {
   readmeMd: string;
   installSh: string;
+  selfContainedInstallSh: string;
   releaseYml: string;
   buildDebSh: string;
   buildRpmSh: string;
@@ -2083,12 +2084,25 @@ install_from_source_or_package() {
     fi
   fi
 
+  export PATH="$HOME/.cargo/bin:$PATH"
+  if [ -f "$HOME/.cargo/env" ]; then
+    . "$HOME/.cargo/env"
+  fi
   if ! command -v cargo >/dev/null 2>&1; then
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
     export PATH="$HOME/.cargo/bin:$PATH"
+    [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
   fi
 
-  git clone --depth 1 "$REPO_URL.git" "$TMP_DIR/quartz"
+  if ! git clone --depth 1 "$REPO_URL.git" "$TMP_DIR/quartz" 2>/dev/null; then
+    if declare -F write_embedded_source >/dev/null 2>&1; then
+      echo "[2/3] GitHub repo not published yet — using embedded Quartz v0.4.0 source..."
+      write_embedded_source "$TMP_DIR/quartz"
+    else
+      echo "Error: Could not clone $REPO_URL.git (404). Push the repo kit to GitHub or use the direct installer from the website."
+      exit 1
+    fi
+  fi
   cd "$TMP_DIR/quartz"
 
   if [ "$mode" = "deb" ]; then
@@ -2411,10 +2425,59 @@ echo "  git tag v0.4.0 && git push origin v0.4.0  # Triggers GitHub Actions to p
 `;
 }
 
+function buildSelfContainedInstaller(): string {
+  const embeddedHelper = `write_embedded_source() {
+  local target_dir="$1"
+  mkdir -p "$target_dir/src" "$target_dir/packaging"
+
+  cat << 'EOF' > "$target_dir/Cargo.toml"
+${CARGO_TOML}
+EOF
+
+  cat << 'EOF' > "$target_dir/src/main.rs"
+${MAIN_RS}
+EOF
+
+  cat << 'EOF' > "$target_dir/src/style.css"
+${STYLE_CSS}
+EOF
+
+  cat << 'EOF' > "$target_dir/packaging/quartz-browser.desktop"
+${DESKTOP_FILE}
+EOF
+
+  cat << 'EOF' > "$target_dir/packaging/quartz-browser.svg"
+${SVG_ICON}
+EOF
+
+  cat << 'EOF' > "$target_dir/packaging/build-deb.sh"
+${BUILD_DEB_SH}
+EOF
+  chmod +x "$target_dir/packaging/build-deb.sh"
+
+  cat << 'EOF' > "$target_dir/packaging/build-rpm.sh"
+${BUILD_RPM_SH}
+EOF
+  chmod +x "$target_dir/packaging/build-rpm.sh"
+
+  cat << 'EOF' > "$target_dir/packaging/build-appimage.sh"
+${BUILD_APPIMAGE_SH}
+EOF
+  chmod +x "$target_dir/packaging/build-appimage.sh"
+}
+`;
+
+  return INSTALL_SH.replace(
+    'TMP_DIR="$(mktemp -d)"',
+    `${embeddedHelper}\nTMP_DIR="$(mktemp -d)"`
+  );
+}
+
 export function getGitHubRepoKit(): GitHubRepoKit {
   return {
     readmeMd: README_MD,
     installSh: INSTALL_SH,
+    selfContainedInstallSh: buildSelfContainedInstaller(),
     releaseYml: RELEASE_YML,
     buildDebSh: BUILD_DEB_SH,
     buildRpmSh: BUILD_RPM_SH,

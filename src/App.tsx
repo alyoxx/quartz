@@ -44,8 +44,12 @@ export function App() {
 
   const [engines, setEngines] = useState<SearchEngine[]>(INITIAL_ENGINES);
   const [defaultEngineId, setDefaultEngineId] = useState<EngineId>('meta');
+  const [installMode, setInstallMode] = useState<'instant' | 'github'>('instant');
   const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
   const [imageError, setImageError] = useState<boolean>(false);
+
+  const LOCAL_INSTALL_COMMAND = 'bash ~/Downloads/install-quartz.sh';
+  const activeCommand = installMode === 'instant' ? LOCAL_INSTALL_COMMAND : GITHUB_INSTALL_COMMAND;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -67,7 +71,7 @@ export function App() {
 
   const handleCopyCommand = async () => {
     try {
-      await navigator.clipboard.writeText(GITHUB_INSTALL_COMMAND);
+      await navigator.clipboard.writeText(activeCommand);
       setCopiedCmd(true);
       setTimeout(() => setCopiedCmd(false), 1800);
     } catch {
@@ -77,11 +81,13 @@ export function App() {
 
   const handleDownloadInstaller = () => {
     const kit = getGitHubRepoKit();
-    const blob = new Blob([kit.installSh], { type: 'text/x-shellscript;charset=utf-8' });
+    const blob = new Blob([kit.selfContainedInstallSh], {
+      type: 'text/x-shellscript;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'install.sh';
+    a.download = 'install-quartz.sh';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -214,11 +220,51 @@ export function App() {
                 dir="ltr"
                 className="mt-9 max-w-[700px] mx-auto rounded-[28px] bg-[#F8F9FA]/95 dark:bg-[#131722]/95 border border-black/[0.06] dark:border-white/[0.09] shadow-[0_24px_60px_-22px_rgba(26,115,232,0.18)] dark:shadow-[0_24px_60px_-22px_rgba(0,0,0,0.65)] p-2.5 sm:p-3 backdrop-blur-xl"
               >
+                {/* Clean Switcher Inside Soft Box */}
+                <div
+                  dir={isAr ? 'rtl' : 'ltr'}
+                  className="px-2 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="inline-flex items-center gap-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setInstallMode('instant')}
+                      className={`px-3 py-1 rounded-full font-medium transition-colors whitespace-nowrap ${
+                        installMode === 'instant'
+                          ? 'bg-white dark:bg-[#232938] text-[#1D1D1F] dark:text-white shadow-2xs'
+                          : 'text-[#5F6368] dark:text-[#A1A1A6]'
+                      }`}
+                    >
+                      {isAr ? 'تثبيت فوري الآن' : 'Instant Local Install'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInstallMode('github')}
+                      className={`px-3 py-1 rounded-full font-medium transition-colors whitespace-nowrap ${
+                        installMode === 'github'
+                          ? 'bg-white dark:bg-[#232938] text-[#1D1D1F] dark:text-white shadow-2xs'
+                          : 'text-[#5F6368] dark:text-[#A1A1A6]'
+                      }`}
+                    >
+                      {isAr ? 'أمر GitHub (بعد الرفع)' : 'GitHub Curl'}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadInstaller}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-medium bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] hover:bg-[#D2E3FC] dark:hover:bg-[#1E3254] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'تحميل install-quartz.sh' : 'Download install-quartz.sh'}</span>
+                  </button>
+                </div>
+
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[22px] bg-white dark:bg-[#0B0E15] border border-black/[0.05] dark:border-white/[0.07] px-4 py-2.5">
                   <div className="flex items-center gap-3 min-w-0">
                     <Terminal className="w-4 h-4 text-[#1A73E8] dark:text-[#669DF6] shrink-0" />
                     <code className="text-xs md:text-[13px] font-mono text-[#1D1D1F] dark:text-[#E8EAED] overflow-x-auto whitespace-nowrap">
-                      {GITHUB_INSTALL_COMMAND}
+                      {activeCommand}
                     </code>
                   </div>
 
@@ -245,18 +291,14 @@ export function App() {
                   className="mt-2.5 px-3 pb-0.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5F6368] dark:text-[#A1A1A6]"
                 >
                   <span>
-                    {isAr
-                      ? 'تلقائياً: .deb لديبيان وأوبونتو · .rpm لفيدورا · .AppImage لباقي التوزيعات'
-                      : 'Auto-selects .deb for Debian · .rpm for Fedora · .AppImage everywhere else'}
+                    {installMode === 'instant'
+                      ? isAr
+                        ? 'يعمل فوراً: حمّل install-quartz.sh ثم نفّذ الأمر أعلاه (يبني .deb أو .rpm أو .AppImage تلقائياً)'
+                        : 'Works immediately: download install-quartz.sh and run the command above (.deb / .rpm / .AppImage)'
+                      : isAr
+                        ? 'يتطلب رفع ملفات المستودع أولاً على github.com/alyoxx/quartz حتى لا يظهر خطأ 404'
+                        : 'Requires pushing the repo kit to github.com/alyoxx/quartz first to avoid 404'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleDownloadInstaller}
-                    className="inline-flex items-center gap-1 font-medium text-[#1A73E8] dark:text-[#669DF6] hover:underline whitespace-nowrap shrink-0"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'تحميل install.sh' : 'Download install.sh'}</span>
-                  </button>
                 </div>
               </div>
             </motion.div>
