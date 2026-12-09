@@ -1,0 +1,19 @@
+[package]
+name = "quartz-browser"
+version = "0.4.0"
+edition = "2021"
+description = "Fast, complete Apple-inspired Linux browser built natively with GTK4 & WebKitGTK 6.0"
+license = "MIT"
+repository = "https://github.com/alyoxx/quartz"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_12"] }
+webkit6 = "0.4"
+mimalloc = { version = "0.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

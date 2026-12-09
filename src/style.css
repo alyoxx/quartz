@@ -1,0 +1,312 @@
+/* Quartz Browser v0.4.0 — Flagship Apple-Inspired GTK4 & WebKitGTK Theme */
+
+window.quartz-window.quartz-light {
+  background-color: #f4f5f7;
+  color: #1d1d1f;
+}
+
+window.quartz-window.quartz-dark {
+  background-color: #0b0e14;
+  color: #f5f5f7;
+}
+
+/* Unified Frosted HeaderBar */
+window.quartz-light headerbar.quartz-header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 249, 251, 0.94));
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: none;
+  min-height: 54px;
+  padding: 6px 12px;
+}
+
+window.quartz-dark headerbar.quartz-header {
+  background: linear-gradient(180deg, rgba(22, 26, 35, 0.98), rgba(16, 19, 27, 0.96));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  min-height: 54px;
+  padding: 6px 12px;
+}
+
+/* Navigation & Toolbar Icon Buttons */
+button.quartz-icon-btn,
+menubutton.quartz-icon-btn > button {
+  border-radius: 10px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  transition: all 140ms ease;
+}
+
+window.quartz-light button.quartz-icon-btn:hover,
+window.quartz-light menubutton.quartz-icon-btn > button:hover {
+  background-color: rgba(0, 0, 0, 0.055);
+}
+
+window.quartz-dark button.quartz-icon-btn:hover,
+window.quartz-dark menubutton.quartz-icon-btn > button:hover {
+  background-color: rgba(255, 255, 255, 0.085);
+}
+
+button.quartz-icon-btn:disabled {
+  opacity: 0.35;
+}
+
+/* Apple Capsule Smart Omnibox */
+.quartz-omnibox-shell {
+  border-radius: 999px;
+  min-height: 38px;
+  padding: 2px 6px;
+  transition: all 150ms ease;
+}
+
+window.quartz-light .quartz-omnibox-shell {
+  background-color: #eaedf2;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+window.quartz-light .quartz-omnibox-shell:focus-within {
+  background-color: #ffffff;
+  border-color: #0a84ff;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+window.quartz-dark .quartz-omnibox-shell {
+  background-color: #1c212d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+window.quartz-dark .quartz-omnibox-shell:focus-within {
+  background-color: #12161f;
+  border-color: #0a84ff;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25), 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+entry.quartz-omnibox-input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+entry.quartz-omnibox-input:focus {
+  outline: none;
+}
+
+/* Search Engine Chip Inside Omnibox */
+menubutton.quartz-engine-chip > button {
+  border-radius: 999px;
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+  box-shadow: none;
+}
+
+window.quartz-light menubutton.quartz-engine-chip > button {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #0071e3;
+}
+
+window.quartz-dark menubutton.quartz-engine-chip > button {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #60a5fa;
+}
+
+menubutton.quartz-shield-chip > button {
+  border-radius: 999px;
+  min-height: 26px;
+  min-width: 28px;
+  padding: 0 7px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.quartz-shield-active {
+  color: #30d158;
+}
+
+/* Floating Apple Pill Tab Bar */
+.quartz-tabbar-wrap {
+  padding: 6px 12px;
+  min-height: 42px;
+}
+
+window.quartz-light .quartz-tabbar-wrap {
+  background-color: #f4f5f7;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+window.quartz-dark .quartz-tabbar-wrap {
+  background-color: #0f131b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.quartz-tab-pill {
+  border-radius: 11px;
+  padding: 2px 6px 2px 8px;
+  min-height: 30px;
+  transition: all 140ms ease;
+}
+
+window.quartz-light .quartz-tab-pill {
+  background-color: rgba(0, 0, 0, 0.035);
+  color: #5f6368;
+}
+
+window.quartz-light .quartz-tab-pill:hover {
+  background-color: rgba(0, 0, 0, 0.065);
+}
+
+window.quartz-light .quartz-tab-pill.quartz-tab-active {
+  background-color: #ffffff;
+  color: #1d1d1f;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+
+window.quartz-dark .quartz-tab-pill {
+  background-color: rgba(255, 255, 255, 0.045);
+  color: #9ca3af;
+}
+
+window.quartz-dark .quartz-tab-pill:hover {
+  background-color: rgba(255, 255, 255, 0.085);
+}
+
+window.quartz-dark .quartz-tab-pill.quartz-tab-active {
+  background-color: #232938;
+  color: #f5f5f7;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.quartz-tab-pill.quartz-tab-private.quartz-tab-active {
+  box-shadow: 0 0 0 1.5px rgba(175, 82, 222, 0.55);
+}
+
+button.quartz-tab-select {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0 4px;
+  min-height: 24px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+button.quartz-tab-close {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 999px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  opacity: 0.55;
+}
+
+button.quartz-tab-close:hover {
+  opacity: 1;
+  background-color: rgba(128, 128, 128, 0.22);
+}
+
+.quartz-private-dot {
+  color: #bf5af2;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Ultra-Slim Loading Progress Bar */
+progressbar.quartz-progress {
+  min-height: 2px;
+  margin: 0;
+  padding: 0;
+}
+
+progressbar.quartz-progress trough {
+  min-height: 2px;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+progressbar.quartz-progress progress {
+  min-height: 2px;
+  background: linear-gradient(90deg, #0a84ff, #5ac8fa);
+  border-radius: 0;
+}
+
+/* Slide-Down In-Page Find Bar */
+.quartz-findbar {
+  padding: 8px 16px;
+}
+
+window.quartz-light .quartz-findbar {
+  background-color: #ffffff;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+window.quartz-dark .quartz-findbar {
+  background-color: #151922;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+entry.quartz-find-entry {
+  border-radius: 999px;
+  padding: 4px 12px;
+  min-width: 240px;
+  font-size: 12.5px;
+}
+
+/* Clean Popovers & Menu Rows */
+popover.quartz-popover > contents {
+  border-radius: 16px;
+  padding: 8px;
+}
+
+window.quartz-light popover.quartz-popover > contents {
+  background-color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.14);
+}
+
+window.quartz-dark popover.quartz-popover > contents {
+  background-color: #181c26;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
+button.quartz-menu-row {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+window.quartz-light button.quartz-menu-row:hover {
+  background-color: #f1f3f6;
+}
+
+window.quartz-dark button.quartz-menu-row:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.quartz-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.6;
+  padding: 4px 10px;
+}
+
+.quartz-muted-label {
+  font-size: 12px;
+  opacity: 0.65;
+  padding: 8px 10px;
+}

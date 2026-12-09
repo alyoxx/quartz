@@ -2096,10 +2096,18 @@ install_from_source_or_package() {
 
   if ! git clone --depth 1 "$REPO_URL.git" "$TMP_DIR/quartz" 2>/dev/null; then
     if declare -F write_embedded_source >/dev/null 2>&1; then
-      echo "[2/3] GitHub repo not published yet — using embedded Quartz v0.4.0 source..."
+      echo "[2/3] GitHub repo not reachable — using embedded Quartz v0.4.0 source..."
       write_embedded_source "$TMP_DIR/quartz"
     else
-      echo "Error: Could not clone $REPO_URL.git (404). Push the repo kit to GitHub or use the direct installer from the website."
+      echo "Error: Could not clone $REPO_URL.git. Push the repo kit to GitHub or use the direct installer from the website."
+      exit 1
+    fi
+  elif [ ! -f "$TMP_DIR/quartz/packaging/build-deb.sh" ] || [ ! -f "$TMP_DIR/quartz/Cargo.toml" ]; then
+    if declare -F write_embedded_source >/dev/null 2>&1; then
+      echo "[2/3] Native build scripts not in repo yet — injecting embedded Quartz v0.4.0 source..."
+      write_embedded_source "$TMP_DIR/quartz"
+    else
+      echo "Error: packaging/build-deb.sh not found in $REPO_URL."
       exit 1
     fi
   fi
