@@ -1,0 +1,8 @@
+{
+  "name": "Remix Quartz Browser",
+  "description": "متصفح لينكس فائق السرعة والخفة بواجهة أبل حديثة، يعتمد على عدة محركات بحث مع استهلاك رام منخفض للغاية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
