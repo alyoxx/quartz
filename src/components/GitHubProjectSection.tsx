@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Download, ExternalLink, FileCode2, FolderGit2, Package } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, FileCode2 } from 'lucide-react';
 import { Locale } from '../types/browser';
 import {
   GITHUB_INSTALL_COMMAND,
@@ -33,20 +33,10 @@ export const GitHubProjectSection: React.FC<GitHubProjectSectionProps> = ({ loca
   const fileEntries: Array<{ key: RepoFileKey; label: string; filename: string; content: string }> = [
     { key: 'readme', label: 'README.md', filename: 'README.md', content: kit.readmeMd },
     { key: 'install', label: 'install.sh', filename: 'install.sh', content: kit.installSh },
-    {
-      key: 'workflow',
-      label: 'release.yml',
-      filename: 'release.yml',
-      content: kit.releaseYml,
-    },
+    { key: 'workflow', label: 'release.yml', filename: 'release.yml', content: kit.releaseYml },
     { key: 'deb', label: 'build-deb.sh', filename: 'build-deb.sh', content: kit.buildDebSh },
     { key: 'rpm', label: 'build-rpm.sh', filename: 'build-rpm.sh', content: kit.buildRpmSh },
-    {
-      key: 'appimage',
-      label: 'build-appimage.sh',
-      filename: 'build-appimage.sh',
-      content: kit.buildAppImageSh,
-    },
+    { key: 'appimage', label: 'build-appimage.sh', filename: 'build-appimage.sh', content: kit.buildAppImageSh },
     { key: 'mainrs', label: 'src/main.rs', filename: 'main.rs', content: kit.mainRs },
     { key: 'cargo', label: 'Cargo.toml', filename: 'Cargo.toml', content: kit.cargoToml },
   ];
@@ -59,7 +49,7 @@ export const GitHubProjectSection: React.FC<GitHubProjectSectionProps> = ({ loca
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      // Clipboard unavailable
+      // ignore
     }
   };
 
@@ -75,27 +65,45 @@ export const GitHubProjectSection: React.FC<GitHubProjectSectionProps> = ({ loca
     URL.revokeObjectURL(url);
   };
 
+  const packageRows = [
+    {
+      format: '.deb',
+      distros: isAr ? 'Debian · Ubuntu · Linux Mint · Pop!_OS' : 'Debian · Ubuntu · Linux Mint · Pop!_OS',
+      file: 'quartz-browser_amd64.deb',
+      scriptName: 'build-deb.sh',
+      script: kit.buildDebSh,
+    },
+    {
+      format: '.rpm',
+      distros: isAr ? 'Fedora · RHEL · Nobara · openSUSE' : 'Fedora · RHEL · Nobara · openSUSE',
+      file: 'quartz-browser-x86_64.rpm',
+      scriptName: 'build-rpm.sh',
+      script: kit.buildRpmSh,
+    },
+    {
+      format: '.AppImage',
+      distros: isAr ? 'باقي التوزيعات (Arch · Manjaro · Void · Alpine...)' : 'All other distros (Arch · Manjaro · Void · Alpine)',
+      file: 'Quartz-Browser-x86_64.AppImage',
+      scriptName: 'build-appimage.sh',
+      script: kit.buildAppImageSh,
+    },
+  ];
+
   return (
-    <section
-      id="github-page"
-      className="py-16 md:py-24 border-t border-black/8 dark:border-white/8"
-    >
-      <div className="max-w-[1140px] mx-auto px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-          <div className="max-w-2xl">
-            <p className="text-xs font-medium text-[#1A73E8] dark:text-[#0A84FF] mb-2">
-              {isAr ? 'مفتوح المصدر · GitHub' : 'Open Source · GitHub'}
+    <section id="github-page" className="py-24 md:py-32 bg-[#F8F9FA] dark:bg-[#0D1016] border-t border-black/[0.05] dark:border-white/[0.06]">
+      <div className="max-w-[1040px] mx-auto px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="max-w-xl">
+            <p className="text-xs font-medium text-[#1A73E8] dark:text-[#669DF6] mb-2.5">
+              {isAr ? 'مستودع المشروع' : 'Open Source Repository'}
             </p>
-            <h2 className="text-2xl md:text-4xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] text-balance">
-              {isAr
-                ? 'صفحة المشروع وحزم التوزيع جاهزة على GitHub'
-                : 'Ready-to-publish GitHub project page & release packages'}
+            <h2
+              className={`text-3xl md:text-[2.5rem] font-semibold leading-[1.2] text-[#1D1D1F] dark:text-[#F5F5F7] text-balance ${
+                isAr ? '' : 'tracking-tight'
+              }`}
+            >
+              {isAr ? 'مفتوح المصدر بالكامل على GitHub' : 'Open source and ready on GitHub'}
             </h2>
-            <p className="mt-2.5 text-sm md:text-base text-[#5F6368] dark:text-[#A1A1A6]">
-              {isAr
-                ? 'كل ما تحتاجه لتقديم المشروع بشكل احترافي على github.com/alyoxx/quartz مع بناء تلقائي لحزم .deb و .rpm و .AppImage.'
-                : 'Complete README, smart installer, and automated GitHub Actions builds for .deb, .rpm, and .AppImage.'}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -103,197 +111,121 @@ export const GitHubProjectSection: React.FC<GitHubProjectSectionProps> = ({ loca
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium bg-[#1D1D1F] hover:bg-[#333336] dark:bg-[#F5F5F7] dark:hover:bg-white text-white dark:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium bg-white dark:bg-[#1B1F2A] text-[#1D1D1F] dark:text-[#F5F5F7] border border-black/[0.08] dark:border-white/[0.12] hover:border-[#1A73E8] dark:hover:border-[#669DF6] transition-colors whitespace-nowrap"
             >
-              <FolderGit2 className="w-4 h-4" />
-              <span>{GITHUB_REPO_SLUG}</span>
-              <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+              <span dir="ltr">{GITHUB_REPO_SLUG}</span>
+              <ExternalLink className="w-3.5 h-3.5 opacity-70" />
             </a>
 
             <button
               type="button"
               onClick={() => handleDownload('setup-quartz-github-repo.sh', kit.setupRepoSh)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium bg-[#1A73E8] hover:bg-[#1558B0] dark:bg-[#0A84FF] dark:hover:bg-[#0071E3] text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-medium bg-[#1A73E8] hover:bg-[#1558B0] dark:bg-[#0A84FF] dark:hover:bg-[#0071E3] text-white shadow-sm transition-colors whitespace-nowrap"
             >
-              <Download className="w-4 h-4" />
-              <span>
-                {isAr ? 'تحميل حزمة GitHub كاملة' : 'Download Full Repo Kit'}
-              </span>
+              <Download className="w-3.5 h-3.5" />
+              <span>{isAr ? 'تحميل ملفات GitHub كاملة' : 'Download GitHub Repo Kit'}</span>
             </button>
           </div>
         </div>
 
-        {/* Clean GitHub Repository Card Preview */}
-        <div className="rounded-[28px] border border-black/8 dark:border-white/10 bg-white dark:bg-[#111318] overflow-hidden shadow-xs">
-          {/* GitHub-like Top Bar */}
-          <div
-            dir="ltr"
-            className="px-6 py-4 bg-[#F8F9FA] dark:bg-[#161920] border-b border-black/8 dark:border-white/8 flex flex-wrap items-center justify-between gap-4"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0A84FF] to-[#1A73E8] flex items-center justify-center text-white font-bold text-sm shrink-0">
-                Q
-              </div>
-              <div className="min-w-0">
-                <a
-                  href={GITHUB_REPO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:underline truncate block"
-                >
-                  {GITHUB_REPO_SLUG}
-                </a>
-                <div className="text-xs text-[#5F6368] dark:text-[#A1A1A6]">
-                  README.md · install.sh · .github/workflows/release.yml · packaging/
+        {/* Single Clean Sheet */}
+        <div className="rounded-[32px] bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_24px_60px_-28px_rgba(15,23,42,0.10)] dark:shadow-[0_24px_60px_-28px_rgba(0,0,0,0.65)] overflow-hidden">
+          <div className="p-7 md:p-11">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-black/[0.06] dark:border-white/[0.08]">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-[16px] bg-gradient-to-br from-[#2B8CFF] via-[#1A73E8] to-[#0B57D0] flex items-center justify-center shadow-[0_8px_20px_-6px_rgba(26,115,232,0.45)] shrink-0">
+                  <svg viewBox="0 0 128 128" className="w-7 h-7" aria-hidden="true">
+                    <circle cx="64" cy="64" r="34" fill="none" stroke="#FFFFFF" strokeWidth="12" />
+                    <path d="M68 68 L94 94" stroke="#FFFFFF" strokeWidth="12" strokeLinecap="round" />
+                  </svg>
+                </div>
+                <div>
+                  <a
+                    href={GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                    className="text-lg font-bold text-[#1D1D1F] dark:text-[#F5F5F7] hover:underline block"
+                  >
+                    github.com/alyoxx/quartz
+                  </a>
+                  <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mt-0.5">
+                    {isAr
+                      ? 'صفحة مشروع متكاملة مع بناء تلقائي لـ .deb و .rpm و .AppImage'
+                      : 'Complete project page with automated .deb, .rpm, and .AppImage releases'}
+                  </p>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2">
               <a
                 href={GITHUB_RELEASES_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-[#222631] border border-black/10 dark:border-white/10 text-[#1D1D1F] dark:text-[#F5F5F7] hover:border-[#1A73E8] transition-colors whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-[#1A73E8] dark:text-[#0A84FF] hover:underline whitespace-nowrap shrink-0"
               >
-                <Package className="w-3.5 h-3.5 text-[#1A73E8] dark:text-[#0A84FF]" />
-                <span>Releases (.deb · .rpm · .AppImage)</span>
+                {isAr ? 'الإصدارات ←' : 'View Releases →'}
               </a>
             </div>
-          </div>
 
-          {/* Rendered README Preview Body */}
-          <div className="p-6 md:p-10">
-            <div className="max-w-3xl mx-auto text-center mb-10">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-[20px] bg-gradient-to-br from-[#0A84FF] to-[#1A73E8] flex items-center justify-center shadow-sm">
-                <svg viewBox="0 0 128 128" className="w-10 h-10" aria-hidden="true">
-                  <circle
-                    cx="64"
-                    cy="64"
-                    r="34"
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="11"
-                  />
-                  <path
-                    d="M68 68 L94 94"
-                    stroke="#FFFFFF"
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-2xl md:text-3xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-                Quartz Browser
-              </h3>
-              <p className="mt-2 text-sm md:text-base text-[#5F6368] dark:text-[#A1A1A6]">
-                {isAr
-                  ? 'متصفح لينكس هادئ وخفيف بلمسة أبل وبساطة جوجل — يثبّت نفسه بالصيغة المناسبة لجهازك.'
-                  : 'The quiet, ultra-light Linux browser crafted with Apple minimalism & Google clarity.'}
-              </p>
+            {/* Clean Hairline List of Packages (No nested boxes) */}
+            <div className="divide-y divide-black/6 dark:divide-white/8">
+              {packageRows.map((row) => (
+                <div
+                  key={row.format}
+                  className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span dir="ltr" className="font-mono text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                        {row.format}
+                      </span>
+                      <span className="text-sm text-[#5F6368] dark:text-[#A1A1A6]">
+                        {row.distros}
+                      </span>
+                    </div>
+                  </div>
 
-              {/* Soft Install Command inside README Preview */}
-              <div
-                dir="ltr"
-                className="mt-6 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#F1F3F4] dark:bg-[#0B0D12] border border-black/6 dark:border-white/8 text-left"
-              >
-                <code className="text-xs font-mono text-[#1D1D1F] dark:text-[#E5E5EA] truncate">
-                  {GITHUB_INSTALL_COMMAND}
-                </code>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span dir="ltr" className="font-mono text-xs text-[#86868B] hidden md:inline">
+                      {row.file}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(row.scriptName, row.script)}
+                      className="text-xs font-medium text-[#1A73E8] dark:text-[#0A84FF] hover:underline whitespace-nowrap"
+                    >
+                      {isAr ? `تحميل ${row.scriptName}` : `Download ${row.scriptName}`}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Quiet Action Bar */}
+            <div className="pt-6 mt-2 border-t border-black/6 dark:border-white/8 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
                 <button
                   type="button"
-                  onClick={() => handleCopy(GITHUB_INSTALL_COMMAND, 'readme-cmd')}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-[#1E222B] text-[#1A73E8] dark:text-[#0A84FF] border border-black/8 dark:border-white/10 hover:bg-[#E8F0FE] dark:hover:bg-[#0A84FF]/15 transition-colors whitespace-nowrap shrink-0"
+                  onClick={() => handleCopy(GITHUB_INSTALL_COMMAND, 'gh-cmd')}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F] dark:text-[#F5F5F7] hover:text-[#1A73E8]"
                 >
-                  {copiedKey === 'readme-cmd' ? (
-                    <Check className="w-3.5 h-3.5" />
+                  {copiedKey === 'gh-cmd' ? (
+                    <Check className="w-3.5 h-3.5 text-[#30D158]" />
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}
-                  <span>{copiedKey === 'readme-cmd' ? (isAr ? 'تم النسخ' : 'Copied') : isAr ? 'نسخ' : 'Copy'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Clean Distro Package Routing Matrix */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-              <div className="p-5 rounded-2xl bg-[#F8F9FA] dark:bg-[#161920] border border-black/6 dark:border-white/8 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-xs font-medium text-[#A81D33] dark:text-[#FF6B81] mb-1">
-                    Debian · Ubuntu · Mint · Pop!_OS
-                  </div>
-                  <div className="text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    quartz-browser_amd64.deb
-                  </div>
-                  <p className="text-xs text-[#5F6368] dark:text-[#A1A1A6] mt-1">
-                    {isAr
-                      ? 'يتم تنزيله وتثبيته تلقائياً على توزيعات ديبيان وأوبونتو.'
-                      : 'Automatically selected and installed on Debian & Ubuntu systems.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownload('build-deb.sh', kit.buildDebSh)}
-                  className="self-start text-xs font-medium text-[#1A73E8] dark:text-[#0A84FF] hover:underline whitespace-nowrap"
-                >
-                  {isAr ? 'تحميل ملف بناء .deb' : 'Download .deb builder'}
+                  <span>
+                    {copiedKey === 'gh-cmd'
+                      ? isAr
+                        ? 'تم نسخ أمر GitHub'
+                        : 'Copied GitHub Command'
+                      : isAr
+                        ? 'نسخ أمر التثبيت من GitHub'
+                        : 'Copy GitHub Install Command'}
+                  </span>
                 </button>
               </div>
 
-              <div className="p-5 rounded-2xl bg-[#F8F9FA] dark:bg-[#161920] border border-black/6 dark:border-white/8 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-xs font-medium text-[#1A73E8] dark:text-[#60A5FA] mb-1">
-                    Fedora · RHEL · Nobara · openSUSE
-                  </div>
-                  <div className="text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    quartz-browser-x86_64.rpm
-                  </div>
-                  <p className="text-xs text-[#5F6368] dark:text-[#A1A1A6] mt-1">
-                    {isAr
-                      ? 'يتم تنزيله وتثبيته تلقائياً على فيدورا وعائلتها.'
-                      : 'Automatically selected and installed on Fedora & RPM distros.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownload('build-rpm.sh', kit.buildRpmSh)}
-                  className="self-start text-xs font-medium text-[#1A73E8] dark:text-[#0A84FF] hover:underline whitespace-nowrap"
-                >
-                  {isAr ? 'تحميل ملف بناء .rpm' : 'Download .rpm builder'}
-                </button>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-[#F8F9FA] dark:bg-[#161920] border border-black/6 dark:border-white/8 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-xs font-medium text-[#1E8E3E] dark:text-[#34D399] mb-1">
-                    {isAr ? 'باقي التوزيعات (Arch · Void · Alpine...)' : 'All Other Distros (Arch · Void · Alpine)'}
-                  </div>
-                  <div className="text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Quartz-Browser-x86_64.AppImage
-                  </div>
-                  <p className="text-xs text-[#5F6368] dark:text-[#A1A1A6] mt-1">
-                    {isAr
-                      ? 'إذا لم تكن التوزيعة ديبيان أو فيدورا، يتم تثبيت AppImage فوراً.'
-                      : 'Fallback universal AppImage whenever distro is neither Debian nor Fedora.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownload('build-appimage.sh', kit.buildAppImageSh)}
-                  className="self-start text-xs font-medium text-[#1A73E8] dark:text-[#0A84FF] hover:underline whitespace-nowrap"
-                >
-                  {isAr ? 'تحميل ملف بناء .AppImage' : 'Download .AppImage builder'}
-                </button>
-              </div>
-            </div>
-
-            {/* Toggle to inspect or copy GitHub Repository Files */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-black/8 dark:border-white/8">
-              <span className="text-xs text-[#5F6368] dark:text-[#A1A1A6]">
-                {isAr
-                  ? 'ملفات المستودع الجاهزة للنشر (README + مثبت + GitHub Actions للـ deb و rpm و AppImage):'
-                  : 'Ready-to-push repository files (README + installer + GitHub Actions release workflow):'}
-              </span>
               <button
                 type="button"
                 onClick={() => setShowFiles((s) => !s)}
@@ -303,17 +235,17 @@ export const GitHubProjectSection: React.FC<GitHubProjectSectionProps> = ({ loca
                 <span>
                   {showFiles
                     ? isAr
-                      ? 'إخفاء ملفات المستودع'
-                      : 'Hide Repo Files'
+                      ? 'إخفاء ملفات GitHub'
+                      : 'Hide GitHub Files'
                     : isAr
-                      ? 'عرض ونسخ ملفات صفحة GitHub'
-                      : 'View & Copy GitHub Repo Files'}
+                      ? 'معاينة ونسخ README.md وملفات البناء'
+                      : 'Inspect README.md & Build Files'}
                 </span>
               </button>
             </div>
 
             {showFiles ? (
-              <div className="mt-5 rounded-2xl overflow-hidden border border-black/10 dark:border-white/12 bg-[#16181D] text-[#F5F5F7]">
+              <div className="mt-6 rounded-2xl overflow-hidden border border-black/10 dark:border-white/12 bg-[#16181D] text-[#F5F5F7]">
                 <div className="px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#1C1F26]">
                   <div dir="ltr" className="flex items-center gap-1.5 overflow-x-auto">
                     {fileEntries.map((tab) => (
