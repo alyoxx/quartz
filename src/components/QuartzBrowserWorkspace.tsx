@@ -291,20 +291,6 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
     return Number((base * modelMult * shieldMult).toFixed(1));
   };
 
-  const totalBrowserRamMb = useMemo(() => {
-    const baseShell =
-      memoryConfig.allocator === 'mimalloc'
-        ? 13.8
-        : memoryConfig.allocator === 'jemalloc'
-          ? 16.0
-          : 20.5;
-    const tabsTotal = tabs.reduce(
-      (sum, tab) => sum + (tab.frozen ? 0.4 : computeTabRam(tab.kind, false)),
-      0
-    );
-    return Number((baseShell + tabsTotal).toFixed(1));
-  }, [tabs, memoryConfig]);
-
   const frozenCount = tabs.filter((t) => t.frozen).length;
 
   const detectedBangEngine = useMemo(() => {
@@ -762,12 +748,12 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
 
           <div className="relative z-10 max-w-2xl mx-auto w-full pt-4">
             <div className="text-center mb-6">
-              <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mb-2 tabular-nums">
+              <p className="text-xs text-[#6E6E73] dark:text-[#A1A1A6] mb-2">
                 {isAr
-                  ? `${totalBrowserRamMb} MB إجمالي الرام · ${enabledEngines.length} محركات نشطة · مساحة ${
+                  ? `${enabledEngines.length} محركات بحث · مساحة ${
                       workspace === 'personal' ? 'شخصي' : workspace === 'work' ? 'العمل' : 'البرمجة'
                     }`
-                  : `${totalBrowserRamMb} MB Total RSS · ${enabledEngines.length} Engines · ${workspace} workspace`}
+                  : `${enabledEngines.length} Search Engines · ${workspace} workspace`}
               </p>
               <h3 className="text-2xl md:text-3xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {isAr ? 'بداية يومك على لينكس بسرعة البرق' : 'Start browsing on Linux at full speed'}
@@ -1156,22 +1142,24 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
     >
       {/* Clean Workspace Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-3 px-1">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[#6E6E73] dark:text-[#A1A1A6] tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[#5F6368] dark:text-[#A1A1A6]">
           <span>
-            {isAr ? `الرام الفعلي: ${totalBrowserRamMb} MB` : `Live RSS: ${totalBrowserRamMb} MB`}
+            {isAr ? 'معاينة المتصفح التفاعلية' : 'Interactive Browser Preview'}
           </span>
           <span aria-hidden="true">·</span>
           <span>
             {isAr
-              ? `${tabs.length} تبويبات (${frozenCount} مجمد)`
-              : `${tabs.length} tabs (${frozenCount} frozen)`}
+              ? `${tabs.length} تبويبات`
+              : `${tabs.length} tabs`}
           </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            {isAr
-              ? `${bookmarks.length} إشارة محفوظة`
-              : `${bookmarks.length} bookmarks`}
-          </span>
+          {frozenCount > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                {isAr ? `${frozenCount} مجمّد` : `${frozenCount} asleep`}
+              </span>
+            </>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1258,7 +1246,6 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
             <div className="flex-1 flex items-center gap-1.5 overflow-x-auto py-0.5">
               {workspaceTabs.map((tab) => {
                 const isActive = tab.id === activeTab.id;
-                const liveRam = tab.frozen ? 0.4 : computeTabRam(tab.kind, false);
                 return (
                   <button
                     key={tab.id}
@@ -1278,9 +1265,6 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
                       <Globe className="w-3 h-3 opacity-60 shrink-0" />
                     )}
                     <span className="truncate font-medium">{tab.title}</span>
-                    <span className="font-mono text-[10px] opacity-65 tabular-nums shrink-0">
-                      {liveRam}M
-                    </span>
                     <span
                       role="button"
                       tabIndex={-1}
@@ -1710,7 +1694,6 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
                 </div>
                 {workspaceTabs.map((tab) => {
                   const isActive = tab.id === activeTab.id;
-                  const liveRam = tab.frozen ? 0.4 : computeTabRam(tab.kind, false);
                   return (
                     <button
                       key={tab.id}
@@ -1724,9 +1707,6 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
                     >
                       <span className="truncate font-medium">{tab.title}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono text-[10px] opacity-75 tabular-nums">
-                          {liveRam}M
-                        </span>
                         <span
                           role="button"
                           tabIndex={-1}
@@ -1742,8 +1722,8 @@ export const QuartzBrowserWorkspace: React.FC<QuartzBrowserWorkspaceProps> = ({
                 })}
               </div>
 
-              <div className="pt-2 border-t border-black/8 dark:border-white/8 px-2 text-[11px] text-[#6E6E73] dark:text-[#A1A1A6] tabular-nums">
-                {isAr ? `إجمالي الرام: ${totalBrowserRamMb} MB` : `Total RSS: ${totalBrowserRamMb} MB`}
+              <div className="pt-2 border-t border-black/8 dark:border-white/8 px-2 text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                {isAr ? 'توفير تلقائي للذاكرة' : 'Automatic memory saver'}
               </div>
             </aside>
           ) : null}

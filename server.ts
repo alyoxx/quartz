@@ -3,8 +3,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { INITIAL_ENGINES } from './src/data/engines';
-import { generateLinuxProject } from './src/utils/linuxCodeGenerator';
+import { getGitHubRepoKit } from './src/utils/githubRepoKit';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +21,7 @@ async function fetchJsonWithTimeout<T>(url: string, headers: Record<string, stri
   try {
     const response = await fetch(url, {
       headers: {
-        'User-Agent': 'QuartzLinuxBrowser/1.0 (+https://quartz-browser.local)',
+        'User-Agent': 'QuartzLinuxBrowser/1.0 (+https://github.com/alyoxx/quartz)',
         ...headers,
       },
       signal: AbortSignal.timeout(3500),
@@ -45,33 +44,11 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.get('/api/install-quartz.sh', (req, res) => {
-    const lang = req.query.lang === 'c' ? 'c' : 'rust';
-    const dark = req.query.theme !== 'light';
-    const project = generateLinuxProject(
-      INITIAL_ENGINES,
-      'duckduckgo',
-      {
-        processModel: 'shared',
-        allocator: 'mimalloc',
-        sleepSeconds: 60,
-        adShield: true,
-        waylandZeroCopy: true,
-        disableWebGL: true,
-        cacheLimitMb: 64,
-        accentPreset: 'blue',
-        extensions: {
-          cookieKiller: true,
-          forceDarkWeb: false,
-          rocketZeroJs: false,
-        },
-      },
-      lang,
-      dark
-    );
+  app.get(['/api/install.sh', '/api/install-quartz.sh'], (_req, res) => {
+    const kit = getGitHubRepoKit();
     res.setHeader('Content-Type', 'text/x-shellscript; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="install-quartz.sh"');
-    res.send(project.installerCode);
+    res.setHeader('Content-Disposition', 'attachment; filename="install.sh"');
+    res.send(kit.installSh);
   });
 
   app.get('/api/search', async (req, res) => {
