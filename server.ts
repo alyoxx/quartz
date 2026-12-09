@@ -44,10 +44,10 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.get(['/api/install.sh', '/api/install-quartz.sh'], (_req, res) => {
+  app.get(['/install.sh', '/install-quartz.sh', '/api/install.sh', '/api/install-quartz.sh'], (_req, res) => {
     const kit = getGitHubRepoKit();
     res.setHeader('Content-Type', 'text/x-shellscript; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="install-quartz.sh"');
+    res.setHeader('Content-Disposition', 'inline; filename="install.sh"');
     res.send(kit.selfContainedInstallSh);
   });
 
