@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.4.0}"
+VERSION="${1:-1.0.0}"
 ARCH="amd64"
 PKG_NAME="quartz-browser"
 BUILD_ROOT="dist/deb/${PKG_NAME}_${VERSION}_${ARCH}"

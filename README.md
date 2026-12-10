@@ -43,12 +43,12 @@ curl -fsSL https://raw.githubusercontent.com/alyoxx/quartz/main/install.sh | bas
 
 ---
 
-## ✨ Why Quartz
+## ✨ Why Quartz v1.0
 
-- **Clean, Calm Interface** — Designed with frosted Apple-style simplicity and Google's effortless clarity.
-- **Featherweight Memory Footprint** — Idle tabs hibernate automatically so your laptop stays cool and quiet.
-- **Built-in Multi-Engine Search** — Switch instantly between DuckDuckGo (`!ddg`), Google (`!g`), Brave (`!b`), ArchWiki (`!arch`), and GitHub (`!gh`) right from the address bar.
-- **Native Wayland & X11** — No Electron wrapper, no background bloat. Launches instantaneously.
+- **Dual Tab System (Horizontal + Vertical Sidebar)** — Switch effortlessly between Safari-style floating capsule tabs and a collapsible Arc/Firefox vertical tab sidebar with Workspaces (`Personal`, `Work`, `Dev`), Pinning, and Split View.
+- **Full Extensions Engine & UserScripts** — Built-in `uBlock Lite Shield`, `Midnight Auto-Dark Web`, `Clean Tracking URLs`, and `Apple Reader Typography`, plus custom `.js` and `.css` extensions loaded from `~/.config/quartz-browser/extensions/`.
+- **Chromium-Style Categorized Settings & Command Palette (`Ctrl+K`)** — Tune Memory Saver hibernation timers, default engines, bookmarks bar (`Ctrl+Shift+B`), and Light/Dark Apple Sequoia themes.
+- **Featherweight Rust + WebKitGTK 6.0 Core** — `mimalloc` low-RAM footprint, Private ephemeral tabs, Slide-down Find Bar (`Ctrl+F`), and native `.deb` / `.rpm` / `.AppImage` packaging.
 
 ---
 

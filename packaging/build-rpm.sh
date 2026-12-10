@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.4.0}"
+VERSION="${1:-1.0.0}"
 echo "[rpm] Building binary..."
 cargo build --release
 

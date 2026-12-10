@@ -1,18 +1,18 @@
-/* Quartz Browser v0.4.0 — Flagship Apple-Inspired GTK4 & WebKitGTK Theme */
+/* Quartz Browser v1.0.0 — Apple Sequoia × Modern SaaS GTK4 Theme */
 
 window.quartz-window.quartz-light {
-  background-color: #f4f5f7;
+  background-color: #f3f5f8;
   color: #1d1d1f;
 }
 
 window.quartz-window.quartz-dark {
-  background-color: #0b0e14;
+  background-color: #090c12;
   color: #f5f5f7;
 }
 
 /* Unified Frosted HeaderBar */
 window.quartz-light headerbar.quartz-header {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 249, 251, 0.94));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(247, 249, 252, 0.96));
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: none;
   min-height: 54px;
@@ -20,20 +20,19 @@ window.quartz-light headerbar.quartz-header {
 }
 
 window.quartz-dark headerbar.quartz-header {
-  background: linear-gradient(180deg, rgba(22, 26, 35, 0.98), rgba(16, 19, 27, 0.96));
+  background: linear-gradient(180deg, rgba(20, 24, 34, 0.98), rgba(14, 18, 26, 0.96));
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow: none;
   min-height: 54px;
   padding: 6px 12px;
 }
 
-/* Navigation & Toolbar Icon Buttons */
 button.quartz-icon-btn,
 menubutton.quartz-icon-btn > button {
   border-radius: 10px;
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0 8px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 7px;
   background: transparent;
   border: 1px solid transparent;
   box-shadow: none;
@@ -47,14 +46,16 @@ window.quartz-light menubutton.quartz-icon-btn > button:hover {
 
 window.quartz-dark button.quartz-icon-btn:hover,
 window.quartz-dark menubutton.quartz-icon-btn > button:hover {
-  background-color: rgba(255, 255, 255, 0.085);
+  background-color: rgba(255, 255, 255, 0.09);
 }
 
-button.quartz-icon-btn:disabled {
-  opacity: 0.35;
+.quartz-active-toggle,
+menubutton.quartz-active-toggle > button {
+  background-color: rgba(10, 132, 255, 0.14);
+  color: #0a84ff;
 }
 
-/* Apple Capsule Smart Omnibox */
+/* Smart Apple Omnibox */
 .quartz-omnibox-shell {
   border-radius: 999px;
   min-height: 38px;
@@ -63,25 +64,25 @@ button.quartz-icon-btn:disabled {
 }
 
 window.quartz-light .quartz-omnibox-shell {
-  background-color: #eaedf2;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background-color: #e9edf3;
+  border: 1px solid rgba(0, 0, 0, 0.055);
 }
 
 window.quartz-light .quartz-omnibox-shell:focus-within {
   background-color: #ffffff;
   border-color: #0a84ff;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.16);
 }
 
 window.quartz-dark .quartz-omnibox-shell {
-  background-color: #1c212d;
+  background-color: #191e2a;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 window.quartz-dark .quartz-omnibox-shell:focus-within {
-  background-color: #12161f;
+  background-color: #10141e;
   border-color: #0a84ff;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25), 0 6px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
 }
 
 entry.quartz-omnibox-input {
@@ -97,7 +98,6 @@ entry.quartz-omnibox-input:focus {
   outline: none;
 }
 
-/* Search Engine Chip Inside Omnibox */
 menubutton.quartz-engine-chip > button {
   border-radius: 999px;
   min-height: 26px;
@@ -109,7 +109,7 @@ menubutton.quartz-engine-chip > button {
 }
 
 window.quartz-light menubutton.quartz-engine-chip > button {
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.95);
   color: #0071e3;
 }
 
@@ -118,34 +118,52 @@ window.quartz-dark menubutton.quartz-engine-chip > button {
   color: #60a5fa;
 }
 
-menubutton.quartz-shield-chip > button {
+menubutton.quartz-shield-chip > button,
+button.quartz-mini-pill {
   border-radius: 999px;
   min-height: 26px;
-  min-width: 28px;
+  min-width: 26px;
   padding: 0 7px;
   background: transparent;
   border: none;
   box-shadow: none;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .quartz-shield-active {
   color: #30d158;
 }
 
-/* Floating Apple Pill Tab Bar */
+/* Horizontal Capsule Tab Bar & Vertical Arc-Style Sidebar */
 .quartz-tabbar-wrap {
   padding: 6px 12px;
   min-height: 42px;
 }
 
 window.quartz-light .quartz-tabbar-wrap {
-  background-color: #f4f5f7;
+  background-color: #f3f5f8;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 window.quartz-dark .quartz-tabbar-wrap {
-  background-color: #0f131b;
+  background-color: #0d1119;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.quartz-sidebar {
+  min-width: 235px;
+  padding: 10px;
+}
+
+window.quartz-light .quartz-sidebar {
+  background-color: #f1f3f7;
+  border-right: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+window.quartz-dark .quartz-sidebar {
+  background-color: #0d1119;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .quartz-tab-pill {
@@ -171,7 +189,7 @@ window.quartz-light .quartz-tab-pill.quartz-tab-active {
 }
 
 window.quartz-dark .quartz-tab-pill {
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.04);
   color: #9ca3af;
 }
 
@@ -180,13 +198,17 @@ window.quartz-dark .quartz-tab-pill:hover {
 }
 
 window.quartz-dark .quartz-tab-pill.quartz-tab-active {
-  background-color: #232938;
+  background-color: #212838;
   color: #f5f5f7;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .quartz-tab-pill.quartz-tab-private.quartz-tab-active {
-  box-shadow: 0 0 0 1.5px rgba(175, 82, 222, 0.55);
+  box-shadow: 0 0 0 1.5px rgba(191, 90, 242, 0.6);
+}
+
+.quartz-tab-pill.quartz-tab-pinned {
+  border-left: 2px solid #0a84ff;
 }
 
 button.quartz-tab-select {
@@ -215,13 +237,67 @@ button.quartz-tab-close:hover {
   background-color: rgba(128, 128, 128, 0.22);
 }
 
+/* Bookmarks Bar */
+.quartz-bookmarks-bar {
+  padding: 4px 12px;
+  min-height: 32px;
+}
+
+window.quartz-light .quartz-bookmarks-bar {
+  background-color: #f9fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+window.quartz-dark .quartz-bookmarks-bar {
+  background-color: #111621;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+button.quartz-bm-chip {
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  box-shadow: none;
+}
+
+window.quartz-light button.quartz-bm-chip:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+window.quartz-dark button.quartz-bm-chip:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Group Badge */
+.quartz-group-chip {
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+  box-shadow: none;
+}
+
+.quartz-group-active {
+  background-color: #0a84ff;
+  color: #ffffff;
+}
+
 .quartz-private-dot {
   color: #bf5af2;
   font-weight: 700;
   font-size: 11px;
 }
 
-/* Ultra-Slim Loading Progress Bar */
+.quartz-pin-dot {
+  color: #0a84ff;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Slim Progress Bar */
 progressbar.quartz-progress {
   min-height: 2px;
   margin: 0;
@@ -241,7 +317,7 @@ progressbar.quartz-progress progress {
   border-radius: 0;
 }
 
-/* Slide-Down In-Page Find Bar */
+/* Find Bar */
 .quartz-findbar {
   padding: 8px 16px;
 }
@@ -263,22 +339,22 @@ entry.quartz-find-entry {
   font-size: 12.5px;
 }
 
-/* Clean Popovers & Menu Rows */
+/* Popovers & Menu Rows */
 popover.quartz-popover > contents {
   border-radius: 16px;
-  padding: 8px;
+  padding: 10px;
 }
 
 window.quartz-light popover.quartz-popover > contents {
   background-color: #ffffff;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.14);
 }
 
 window.quartz-dark popover.quartz-popover > contents {
-  background-color: #181c26;
+  background-color: #161b26;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
 }
 
 button.quartz-menu-row {
@@ -286,8 +362,8 @@ button.quartz-menu-row {
   border: none;
   box-shadow: none;
   border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 13px;
+  padding: 7px 11px;
+  font-size: 12.5px;
 }
 
 window.quartz-light button.quartz-menu-row:hover {
@@ -299,14 +375,14 @@ window.quartz-dark button.quartz-menu-row:hover {
 }
 
 .quartz-section-title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  opacity: 0.6;
-  padding: 4px 10px;
+  opacity: 0.55;
+  padding: 5px 10px 3px 10px;
 }
 
 .quartz-muted-label {
   font-size: 12px;
-  opacity: 0.65;
-  padding: 8px 10px;
+  opacity: 0.7;
+  padding: 6px 10px;
 }

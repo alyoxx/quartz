@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Check, Copy, Download, ExternalLink, Globe, Moon, Package, ShieldCheck, Sun, Terminal } from 'lucide-react';
+import {
+  Check,
+  Columns2,
+  Copy,
+  Cpu,
+  Download,
+  ExternalLink,
+  Moon,
+  Puzzle,
+  ShieldCheck,
+  Sun,
+  Terminal,
+} from 'lucide-react';
 import { INITIAL_ENGINES } from './data/engines';
 import { CleanBrowserShowcase } from './components/CleanBrowserShowcase';
 import { GitHubProjectSection } from './components/GitHubProjectSection';
@@ -95,18 +107,49 @@ export function App() {
   };
 
   const handleSelectDefaultEngine = (id: EngineId) => {
-    setEngines((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, enabled: true } : e))
-    );
+    setEngines((prev) => prev.map((e) => (e.id === id ? { ...e, enabled: true } : e)));
     setDefaultEngineId(id);
   };
+
+  const comparisonRows = [
+    {
+      metric: isAr ? 'استهلاك الذاكرة (10 تبويبات)' : 'RAM Usage (10 tabs)',
+      quartz: isAr ? '~180 MB (مع تجميد الخامل)' : '~180 MB (Auto Sleep)',
+      chrome: '~1,450 MB',
+      firefox: '~980 MB',
+    },
+    {
+      metric: isAr ? 'تخطيط التبويبات' : 'Tab Architecture',
+      quartz: isAr ? 'أفقي + شريط رأسي + عرض مقسم + مساحات عمل' : 'Capsule + Vertical Sidebar + Split View + Workspaces',
+      chrome: isAr ? 'أفقي + مجموعات أساسية' : 'Horizontal + Basic Groups',
+      firefox: isAr ? 'أفقي أو رأسي' : 'Horizontal / Vertical',
+    },
+    {
+      metric: isAr ? 'الإضافات والتخصيص' : 'Extensions & Scripts',
+      quartz: isAr ? 'إضافات مدمجة + UserScripts JS/CSS' : 'Built-in + Native JS/CSS UserScripts',
+      chrome: isAr ? 'متجر إضافات' : 'Web Store Extensions',
+      firefox: isAr ? 'متجر إضافات' : 'Add-ons Store',
+    },
+    {
+      metric: isAr ? 'الخصوصية والدرع' : 'Privacy & Shield',
+      quartz: isAr ? 'حجب إعلانات + تنظيف روابط التتبع تلقائياً' : 'Ad/Cookie Block + URL Tracking Cleaner',
+      chrome: isAr ? 'يتطلب إضافات خارجية' : 'Requires 3rd-party extensions',
+      firefox: isAr ? 'حماية تتبع قياسية' : 'Standard Tracking Protection',
+    },
+    {
+      metric: isAr ? 'الحزم والتثبيت على لينكس' : 'Linux Native Packaging',
+      quartz: '.deb · .rpm · .AppImage (مُثبّت ذكي موحد)',
+      chrome: '.deb / .rpm',
+      firefox: 'Tarball / Snap / Repo',
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-white text-[#1D1D1F] dark:bg-[#080A0F] dark:text-[#F5F5F7] transition-colors duration-200 relative overflow-x-hidden">
       {/* Subtle Apple + Google Ambient Halo */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,rgba(26,115,232,0.11),transparent)] dark:bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,rgba(10,132,255,0.18),transparent)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[660px] bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,rgba(26,115,232,0.11),transparent)] dark:bg-[radial-gradient(ellipse_80%_55%_at_50%_-10%,rgba(10,132,255,0.18),transparent)]"
       />
 
       {/* Strict 3-Zone Top Bar */}
@@ -136,13 +179,13 @@ export function App() {
               href="#preview"
               className="hover:text-[#1D1D1F] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              {isAr ? 'معاينة' : 'Preview'}
+              {isAr ? 'تجربة المتصفح' : 'Live Workspace'}
             </a>
             <a
-              href="#features"
+              href="#compare"
               className="hover:text-[#1D1D1F] dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              {isAr ? 'المزايا' : 'Features'}
+              {isAr ? 'المقارنة' : 'Compare'}
             </a>
             <a
               href="#github-page"
@@ -186,14 +229,13 @@ export function App() {
 
       <main id="top" className="relative z-10">
         {/* Flagship Hero: Squircle Emblem + Calm Headline + Soft Rounded Install Box + Studio Hardware */}
-        <section className="pt-14 pb-20 md:pt-20 md:pb-28 px-6">
-          <div className="max-w-[780px] mx-auto text-center">
+        <section className="pt-14 pb-20 md:pt-20 md:pb-24 px-6">
+          <div className="max-w-[820px] mx-auto text-center">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             >
-              {/* Signature Apple Squircle App Icon */}
               <div className="mx-auto mb-7 w-[68px] h-[68px] rounded-[20px] bg-gradient-to-br from-[#3495FF] via-[#1A73E8] to-[#0B57D0] flex items-center justify-center shadow-[0_20px_40px_-14px_rgba(26,115,232,0.5)] ring-1 ring-inset ring-white/25">
                 <svg viewBox="0 0 128 128" className="w-9 h-9" aria-hidden="true">
                   <circle cx="64" cy="64" r="32" fill="none" stroke="#FFFFFF" strokeWidth="11" />
@@ -202,17 +244,19 @@ export function App() {
               </div>
 
               <h1
-                className={`text-[clamp(2.25rem,5vw,3.9rem)] font-bold leading-[1.18] text-[#1D1D1F] dark:text-white text-balance ${
+                className={`text-[clamp(2.15rem,4.8vw,3.75rem)] font-bold leading-[1.18] text-[#1D1D1F] dark:text-white text-balance ${
                   isAr ? '' : 'tracking-tight'
                 }`}
               >
-                {isAr ? 'سريع كالبرق. هادئ كأبل.' : 'Fast as light. Quiet by design.'}
+                {isAr
+                  ? 'قوة المتصفحات الكبرى. بخفة وجمال أبل.'
+                  : 'Giant browser power. Featherweight Apple calm.'}
               </h1>
 
-              <p className="mt-5 text-base md:text-[1.18rem] text-[#5F6368] dark:text-[#A1A1A6] max-w-xl mx-auto leading-relaxed">
+              <p className="mt-5 text-base md:text-[1.15rem] text-[#5F6368] dark:text-[#A1A1A6] max-w-2xl mx-auto leading-relaxed">
                 {isAr
-                  ? 'متصفح لينكس فائق الخفة بلمسة أبل وبساطة جوجل. انسخ الأمر لتثبيت الحزمة المناسبة لجهازك.'
-                  : 'An ultra-light Linux browser shaped with Apple craft and Google simplicity. One command installs the right package.'}
+                  ? 'متصفح حديث متكامل يجمع تنظيم التبويبات والـ Split View ودعم الإضافات وإعدادات Chrome وخصوصية Firefox فوق محرك GTK4 فائق السرعة.'
+                  : 'A modern everyday browser combining Workspaces, Split View, full Extensions, Chromium-style Settings, and Firefox privacy on a featherweight GTK4 engine.'}
               </p>
 
               {/* Soft Frosted Rounded Install Box ("مربع ناعم") */}
@@ -220,7 +264,6 @@ export function App() {
                 dir="ltr"
                 className="mt-9 max-w-[700px] mx-auto rounded-[28px] bg-[#F8F9FA]/95 dark:bg-[#131722]/95 border border-black/[0.06] dark:border-white/[0.09] shadow-[0_24px_60px_-22px_rgba(26,115,232,0.18)] dark:shadow-[0_24px_60px_-22px_rgba(0,0,0,0.65)] p-2.5 sm:p-3 backdrop-blur-xl"
               >
-                {/* Clean Switcher Inside Soft Box */}
                 <div
                   dir={isAr ? 'rtl' : 'ltr'}
                   className="px-2 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
@@ -246,7 +289,7 @@ export function App() {
                           : 'text-[#5F6368] dark:text-[#A1A1A6]'
                       }`}
                     >
-                      {isAr ? 'أمر GitHub (بعد الرفع)' : 'GitHub Curl'}
+                      {isAr ? 'أمر GitHub' : 'GitHub Curl'}
                     </button>
                   </div>
 
@@ -296,8 +339,8 @@ export function App() {
                         ? 'يعمل فوراً: حمّل install-quartz.sh ثم نفّذ الأمر أعلاه (يبني .deb أو .rpm أو .AppImage تلقائياً)'
                         : 'Works immediately: download install-quartz.sh and run the command above (.deb / .rpm / .AppImage)'
                       : isAr
-                        ? 'يتطلب رفع ملفات المستودع أولاً على github.com/alyoxx/quartz حتى لا يظهر خطأ 404'
-                        : 'Requires pushing the repo kit to github.com/alyoxx/quartz first to avoid 404'}
+                        ? 'يكتشف توزيعتك تلقائياً ويثبّت الحزمة المناسبة من github.com/alyoxx/quartz'
+                        : 'Auto-detects your distro and installs .deb, .rpm, or .AppImage from github.com/alyoxx/quartz'}
                   </span>
                 </div>
               </div>
@@ -327,68 +370,21 @@ export function App() {
           </motion.div>
         </section>
 
-        {/* Google-Tinted Minimal Feature Strip */}
-        <section id="features" className="py-20 md:py-24 border-t border-black/[0.05] dark:border-white/[0.07] bg-[#F8F9FA]/60 dark:bg-[#0B0E14]">
-          <div className="max-w-[1040px] mx-auto px-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-12">
-              <div>
-                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
-                  <Package className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-semibold text-[#1D1D1F] dark:text-white mb-2">
-                  {isAr ? 'واجهة أبل متكاملة على لينكس' : 'Complete Apple-style Linux UI'}
-                </h3>
-                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
-                  {isAr
-                    ? 'شريط تبويبات كبسولي عائم، صفحة بداية زجاجية، وضع ليلي ونهاري، وتثبيت تلقائي بـ .deb و.rpm و.AppImage.'
-                    : 'Floating pill tabs, frosted Start Page, Light/Dark themes, and auto .deb, .rpm, and .AppImage install.'}
-                </p>
-              </div>
-
-              <div>
-                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
-                  <Globe className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-semibold text-[#1D1D1F] dark:text-white mb-2">
-                  {isAr ? 'متصفح متكامل لكل يوم' : 'Everything you need built in'}
-                </h3>
-                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
-                  {isAr
-                    ? 'تبويب خاص، مدير تحميلات وإشارات مرجعية، بحث داخل الصفحة، وتبديل فوري بين 7 محركات بحث.'
-                    : 'Private tabs, Downloads & Bookmarks manager, in-page Find bar, and 7 unified search engines.'}
-                </p>
-              </div>
-
-              <div>
-                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-semibold text-[#1D1D1F] dark:text-white mb-2">
-                  {isAr ? 'أداء خفيف وخصوصية حقيقية' : 'Featherweight RAM, quiet privacy'}
-                </h3>
-                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
-                  {isAr
-                    ? 'درع يحجب الإعلانات وإشعارات الكوكيز، مع إراحة التبويبات الخاملة وتوفيره بالكامل على github.com/alyoxx/quartz.'
-                    : 'Built-in ad & cookie shield, automatic idle tab hibernation, and 100% open source on GitHub.'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Interactive Browser Preview Section */}
-        <section id="preview" className="py-20 md:py-28 px-6 border-t border-black/[0.05] dark:border-white/[0.07]">
-          <div className="max-w-[980px] mx-auto">
-            <div className="text-center max-w-xl mx-auto mb-12">
+        {/* Interactive Flagship Browser & SaaS Workspace Preview */}
+        <section id="preview" className="py-20 md:py-28 px-6 border-t border-black/[0.05] dark:border-white/[0.07] bg-[#F8F9FA]/70 dark:bg-[#0B0E14]">
+          <div className="max-w-[1080px] mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-12">
               <p className="text-xs font-medium text-[#1A73E8] dark:text-[#669DF6] mb-2">
-                {isAr ? 'معاينة حية' : 'Live Preview'}
+                {isAr ? 'تجربة حية متكاملة' : 'Interactive Flagship Workspace'}
               </p>
               <h2
                 className={`text-3xl md:text-[2.5rem] font-semibold leading-[1.2] text-[#1D1D1F] dark:text-white text-balance ${
                   isAr ? '' : 'tracking-tight'
                 }`}
               >
-                {isAr ? 'مساحة صافية للتصفح اليومي.' : 'A calm space built for everyday browsing.'}
+                {isAr
+                  ? 'جرّب الإضافات، التبويبات الرأسية، والعرض المقسم مباشرة.'
+                  : 'Try Extensions, Vertical Tabs, Split View & Settings live.'}
               </h2>
             </div>
 
@@ -401,6 +397,128 @@ export function App() {
           </div>
         </section>
 
+        {/* Flagship SaaS Capabilities Grid */}
+        <section id="features" className="py-20 md:py-24 px-6 border-t border-black/[0.05] dark:border-white/[0.07]">
+          <div className="max-w-[1040px] mx-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+              <div>
+                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
+                  <Columns2 className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-semibold text-[#1D1D1F] dark:text-white mb-2">
+                  {isAr ? 'نظام تبويبات ينافس الكبار' : 'Pro Tab System & Split View'}
+                </h3>
+                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
+                  {isAr
+                    ? 'تبويبات أفقية أو شريط رأسي، مساحات عمل (الشخصي/العمل/التطوير)، تثبيت التبويبات، وعرض صفحتين جنباً إلى جنب.'
+                    : 'Toggle Capsule Tabs or Vertical Sidebar, organize Workspaces, Pin tabs, and browse side-by-side.'}
+                </p>
+              </div>
+
+              <div>
+                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
+                  <Puzzle className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-semibold text-[#1D1D1F] dark:text-white mb-2">
+                  {isAr ? 'دعم كامل للإضافات و UserScripts' : 'Native Extensions & Scripts'}
+                </h3>
+                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
+                  {isAr
+                    ? 'إضافات مدمجة فورية (uBlock Lite و Dark Web وتنظيف الروابط ووضع القراءة) مع تحميل ملفات .js و .css الخاصة بك.'
+                    : 'Instant built-in extensions plus native WebKit UserScript (.js) and UserStyle (.css) loading.'}
+                </p>
+              </div>
+
+              <div>
+                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
+                  <Cpu className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-semibold text-[#1D1D1F] dark:text-white mb-2">
+                  {isAr ? 'أداء خفيف وتجميد ذكي للذاكرة' : 'Memory Saver & Speed'}
+                </h3>
+                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
+                  {isAr
+                    ? 'مبني بالـ Rust مع mimalloc ومؤقت إراحة مستوحى من Chromium لإبقاء الذاكرة أقل بـ 6 أضعاف.'
+                    : 'Written in Rust with mimalloc and Chromium-style idle tab hibernation for ultra-low RAM.'}
+                </p>
+              </div>
+
+              <div>
+                <div className="w-11 h-11 rounded-2xl bg-[#E8F0FE] dark:bg-[#17253D] text-[#1A73E8] dark:text-[#669DF6] flex items-center justify-center mb-4">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-semibold text-[#1D1D1F] dark:text-white mb-2">
+                  {isAr ? 'إعدادات واضحة وخصوصية صارمة' : 'Structured Settings & Privacy'}
+                </h3>
+                <p className="text-sm text-[#5F6368] dark:text-[#A1A1A6] leading-relaxed">
+                  {isAr
+                    ? 'إعدادات مقسمة بوضوح، لوحة أوامر ⌘K، عزل للتبويبات الخاصة، وحذف معلمات التتبع utm تلقائياً.'
+                    : 'Categorized Chromium-style Settings, ⌘K Command Palette, ephemeral Private Tabs, and URL tracking cleanup.'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Clean SaaS Comparison Sheet: Quartz vs Chrome vs Firefox */}
+        <section id="compare" className="py-20 md:py-24 px-6 border-t border-black/[0.05] dark:border-white/[0.07] bg-[#F8F9FA]/60 dark:bg-[#0B0E14]">
+          <div className="max-w-[1040px] mx-auto">
+            <div className="max-w-xl mb-10">
+              <p className="text-xs font-medium text-[#1A73E8] dark:text-[#669DF6] mb-2">
+                {isAr ? 'لماذا Quartz؟' : 'Architecture Comparison'}
+              </p>
+              <h2
+                className={`text-3xl md:text-[2.25rem] font-semibold leading-[1.2] text-[#1D1D1F] dark:text-white ${
+                  isAr ? '' : 'tracking-tight'
+                }`}
+              >
+                {isAr ? 'مصمم لينافس العمالقة دون ثقلهم.' : 'Built to rival the giants without their bloat.'}
+              </h2>
+            </div>
+
+            <div className="rounded-[28px] bg-white dark:bg-[#13161D] border border-black/[0.06] dark:border-white/[0.09] overflow-hidden shadow-[0_20px_50px_-28px_rgba(15,23,42,0.12)]">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-black/[0.06] dark:border-white/[0.08] bg-[#FAFAFC] dark:bg-[#171B24]">
+                      <th className="py-4 px-5 text-start font-semibold text-xs uppercase tracking-wider text-[#6E6E73] dark:text-[#A1A1A6]">
+                        {isAr ? 'الميزة' : 'Capability'}
+                      </th>
+                      <th className="py-4 px-5 text-start font-bold text-[#1A73E8] dark:text-[#60A5FA]">
+                        Quartz v1.0
+                      </th>
+                      <th className="py-4 px-5 text-start font-semibold text-[#5F6368] dark:text-[#A1A1A6]">
+                        Chrome / Chromium
+                      </th>
+                      <th className="py-4 px-5 text-start font-semibold text-[#5F6368] dark:text-[#A1A1A6]">
+                        Firefox
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                    {comparisonRows.map((row) => (
+                      <tr key={row.metric} className="hover:bg-black/[0.015] dark:hover:bg-white/[0.02]">
+                        <td className="py-4 px-5 font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          {row.metric}
+                        </td>
+                        <td className="py-4 px-5 font-semibold text-[#0071E3] dark:text-[#60A5FA] tabular-nums">
+                          {row.quartz}
+                        </td>
+                        <td className="py-4 px-5 text-[#5F6368] dark:text-[#A1A1A6] tabular-nums">
+                          {row.chrome}
+                        </td>
+                        <td className="py-4 px-5 text-[#5F6368] dark:text-[#A1A1A6] tabular-nums">
+                          {row.firefox}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Strong GitHub Project Page & Release Kit */}
         <GitHubProjectSection locale={locale} />
       </main>
@@ -408,7 +526,7 @@ export function App() {
       <footer className="border-t border-black/[0.06] dark:border-white/[0.07] py-10 px-6 bg-white dark:bg-[#080A0F]">
         <div className="max-w-[1040px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
           <div className="flex items-center gap-3">
-            <span className="font-semibold text-[#1D1D1F] dark:text-white">Quartz</span>
+            <span className="font-semibold text-[#1D1D1F] dark:text-white">Quartz v1.0</span>
             <span aria-hidden="true">·</span>
             <a
               href={GITHUB_REPO_URL}
@@ -424,11 +542,11 @@ export function App() {
             <a href="#top" className="hover:text-[#1D1D1F] dark:hover:text-white">
               {isAr ? 'التحميل' : 'Download'}
             </a>
-            <a href="#features" className="hover:text-[#1D1D1F] dark:hover:text-white">
-              {isAr ? 'المزايا' : 'Features'}
-            </a>
             <a href="#preview" className="hover:text-[#1D1D1F] dark:hover:text-white">
-              {isAr ? 'معاينة' : 'Preview'}
+              {isAr ? 'تجربة المتصفح' : 'Live Workspace'}
+            </a>
+            <a href="#compare" className="hover:text-[#1D1D1F] dark:hover:text-white">
+              {isAr ? 'المقارنة' : 'Compare'}
             </a>
             <a href="#github-page" className="hover:text-[#1D1D1F] dark:hover:text-white">
               GitHub

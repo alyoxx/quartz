@@ -1,8 +1,8 @@
 [package]
 name = "quartz-browser"
-version = "0.4.0"
+version = "1.0.0"
 edition = "2021"
-description = "Fast, complete Apple-inspired Linux browser built natively with GTK4 & WebKitGTK 6.0"
+description = "Quartz Browser v1.0 — Apple-styled ultra-light Linux browser with extensions, tab workspaces, split view & Chromium-grade settings"
 license = "MIT"
 repository = "https://github.com/alyoxx/quartz"
 

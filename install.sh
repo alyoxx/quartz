@@ -54,9 +54,9 @@ write_embedded_source() {
   cat << 'EOF' > "$target_dir/Cargo.toml"
 [package]
 name = "quartz-browser"
-version = "0.4.0"
+version = "1.0.0"
 edition = "2021"
-description = "Fast, complete Apple-inspired Linux browser built natively with GTK4 & WebKitGTK 6.0"
+description = "Quartz Browser v1.0 — Apple-styled ultra-light Linux browser with extensions, tab workspaces, split view & Chromium-grade settings"
 license = "MIT"
 repository = "https://github.com/alyoxx/quartz"
 
@@ -74,12 +74,13 @@ strip = "symbols"
 EOF
 
   cat << 'EOF' > "$target_dir/src/main.rs"
-// Quartz Browser v0.4.0 — Complete Apple-Inspired Native Linux Browser (GTK4 + WebKitGTK 6.0)
+// Quartz Browser v1.0.0 — Complete Apple-Style Linux Browser (GTK4 + WebKitGTK 6.0)
+// Incorporates Chromium-style settings, extensions engine, tab workspaces, pin/sleep, split view & Firefox privacy
 use gtk4 as gtk;
 use gtk::prelude::*;
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, Entry, EventControllerKey,
-    HeaderBar, Label, MenuButton, Orientation, PolicyType, Popover, ProgressBar, Revealer,
+    HeaderBar, Label, MenuButton, Orientation, Paned, PolicyType, Popover, ProgressBar, Revealer,
     RevealerTransitionType, ScrolledWindow, Separator, Stack, StackTransitionType,
 };
 use std::cell::{Cell, RefCell};
@@ -92,8 +93,8 @@ use webkit6 as webkit;
 use webkit::prelude::*;
 use webkit::{
     CacheModel, FindOptions, MemoryPressureSettings, NetworkSession, Settings,
-    UserContentInjectedFrames, UserContentManager, UserStyleLevel, UserStyleSheet, WebContext,
-    WebView,
+    UserContentInjectedFrames, UserContentManager, UserScript, UserScriptInjectionTime,
+    UserStyleLevel, UserStyleSheet, WebContext, WebView,
 };
 
 #[global_allocator]
@@ -101,7 +102,6 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[derive(Clone, Copy)]
 struct SearchEngineSpec {
-    id: &'static str,
     short: &'static str,
     name: &'static str,
     bang: &'static str,
@@ -109,23 +109,103 @@ struct SearchEngineSpec {
 }
 
 const ENGINES: &[SearchEngineSpec] = &[
-    SearchEngineSpec { id: "ddg", short: "DDG", name: "DuckDuckGo", bang: "!ddg", template: "https://duckduckgo.com/?q={}" },
-    SearchEngineSpec { id: "google", short: "Google", name: "Google", bang: "!g", template: "https://www.google.com/search?q={}" },
-    SearchEngineSpec { id: "brave", short: "Brave", name: "Brave Search", bang: "!b", template: "https://search.brave.com/search?q={}" },
-    SearchEngineSpec { id: "sp", short: "Startpage", name: "Startpage", bang: "!sp", template: "https://www.startpage.com/do/search?query={}" },
-    SearchEngineSpec { id: "arch", short: "ArchWiki", name: "ArchWiki", bang: "!arch", template: "https://wiki.archlinux.org/index.php?search={}" },
-    SearchEngineSpec { id: "gh", short: "GitHub", name: "GitHub", bang: "!gh", template: "https://github.com/search?q={}&type=repositories" },
-    SearchEngineSpec { id: "wiki", short: "Wiki", name: "Wikipedia", bang: "!wiki", template: "https://en.wikipedia.org/w/index.php?search={}" },
+    SearchEngineSpec { short: "DDG", name: "DuckDuckGo", bang: "!ddg", template: "https://duckduckgo.com/?q={}" },
+    SearchEngineSpec { short: "Google", name: "Google", bang: "!g", template: "https://www.google.com/search?q={}" },
+    SearchEngineSpec { short: "Brave", name: "Brave Search", bang: "!b", template: "https://search.brave.com/search?q={}" },
+    SearchEngineSpec { short: "Startpage", name: "Startpage", bang: "!sp", template: "https://www.startpage.com/do/search?query={}" },
+    SearchEngineSpec { short: "ArchWiki", name: "ArchWiki", bang: "!arch", template: "https://wiki.archlinux.org/index.php?search={}" },
+    SearchEngineSpec { short: "GitHub", name: "GitHub", bang: "!gh", template: "https://github.com/search?q={}&type=repositories" },
+    SearchEngineSpec { short: "Wiki", name: "Wikipedia", bang: "!wiki", template: "https://en.wikipedia.org/w/index.php?search={}" },
 ];
 
-const IDLE_SLEEP_SECS: u64 = 60;
-const SHIELD_CSS: &str = r#"
+const UBLOCK_LITE_CSS: &str = r#"
 [class*="cookie-banner"], [class*="cookie-consent"], [id*="cookie"], [class*="consent"],
 #onetrust-banner-sdk, .qc-cmp2-container, [aria-label*="cookie" i],
-[class*="ad-banner"], [id*="google_ads"], iframe[id*="google_ads"], ins.adsbygoogle {
+[class*="ad-banner"], [id*="google_ads"], iframe[id*="google_ads"], ins.adsbygoogle,
+[data-ad-slot], [class*="sponsored-ad"] {
   display: none !important;
 }
 "#;
+
+const MIDNIGHT_DARK_CSS: &str = r#"
+html { filter: invert(0.90) hue-rotate(180deg) !important; background: #111 !important; }
+img, video, picture, canvas, svg { filter: invert(1) hue-rotate(180deg) !important; }
+"#;
+
+const READER_MODE_CSS: &str = r#"
+body {
+  max-width: 720px !important;
+  margin: 40px auto !important;
+  padding: 0 24px !important;
+  font-family: Georgia, "Charter", "IBM Plex Sans Arabic", serif !important;
+  font-size: 19px !important;
+  line-height: 1.78 !important;
+}
+nav, aside, footer, header, [role="banner"], [role="navigation"], [class*="sidebar"] {
+  opacity: 0.25 !important;
+}
+"#;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Workspace {
+    Personal,
+    Work,
+    Dev,
+}
+
+#[allow(dead_code)]
+impl Workspace {
+    fn label(self) -> &'static str {
+        match self {
+            Workspace::Personal => "Personal",
+            Workspace::Work => "Work",
+            Workspace::Dev => "Dev",
+        }
+    }
+    fn code(self) -> &'static str {
+        match self {
+            Workspace::Personal => "personal",
+            Workspace::Work => "work",
+            Workspace::Dev => "dev",
+        }
+    }
+    fn from_code(s: &str) -> Self {
+        match s {
+            "work" => Workspace::Work,
+            "dev" => Workspace::Dev,
+            _ => Workspace::Personal,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct BrowserPrefs {
+    dark_mode: bool,
+    vertical_tabs: bool,
+    bookmarks_bar: bool,
+    default_engine_idx: usize,
+    sleep_secs: u64,
+    ext_shield: bool,
+    ext_midnight: bool,
+    ext_clean_urls: bool,
+    ext_reader: bool,
+}
+
+impl Default for BrowserPrefs {
+    fn default() -> Self {
+        Self {
+            dark_mode: false,
+            vertical_tabs: false,
+            bookmarks_bar: true,
+            default_engine_idx: 0,
+            sleep_secs: 60,
+            ext_shield: true,
+            ext_midnight: false,
+            ext_clean_urls: true,
+            ext_reader: false,
+        }
+    }
+}
 
 #[derive(Clone)]
 struct TabEntry {
@@ -135,9 +215,12 @@ struct TabEntry {
     title_label: Label,
     last_active: Instant,
     frozen: bool,
+    pinned: bool,
     is_private: bool,
     is_start_page: bool,
+    workspace: Workspace,
     saved_uri: String,
+    title_text: String,
 }
 
 #[derive(Clone)]
@@ -150,9 +233,9 @@ struct DownloadRecord {
 struct BrowserState {
     tabs: Vec<TabEntry>,
     active_id: String,
-    default_engine_idx: usize,
-    shield_enabled: bool,
-    dark_mode: bool,
+    active_workspace: Option<Workspace>,
+    split_mode: bool,
+    prefs: BrowserPrefs,
     next_tab_seq: u64,
     downloads: Vec<DownloadRecord>,
 }
@@ -166,6 +249,12 @@ fn config_dir() -> PathBuf {
     dir
 }
 
+fn extensions_dir() -> PathBuf {
+    let dir = config_dir().join("extensions");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 fn downloads_dir() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
     let dir = PathBuf::from(home).join("Downloads");
@@ -173,20 +262,65 @@ fn downloads_dir() -> PathBuf {
     dir
 }
 
-fn load_dark_pref() -> bool {
-    fs::read_to_string(config_dir().join("theme.txt"))
-        .map(|s| s.trim() == "dark")
-        .unwrap_or(false)
+fn load_prefs() -> BrowserPrefs {
+    let mut prefs = BrowserPrefs::default();
+    let content = fs::read_to_string(config_dir().join("prefs.txt")).unwrap_or_default();
+    for line in content.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            match k.trim() {
+                "dark_mode" => prefs.dark_mode = v.trim() == "1",
+                "vertical_tabs" => prefs.vertical_tabs = v.trim() == "1",
+                "bookmarks_bar" => prefs.bookmarks_bar = v.trim() == "1",
+                "default_engine_idx" => prefs.default_engine_idx = v.trim().parse().unwrap_or(0),
+                "sleep_secs" => prefs.sleep_secs = v.trim().parse().unwrap_or(60),
+                "ext_shield" => prefs.ext_shield = v.trim() == "1",
+                "ext_midnight" => prefs.ext_midnight = v.trim() == "1",
+                "ext_clean_urls" => prefs.ext_clean_urls = v.trim() == "1",
+                "ext_reader" => prefs.ext_reader = v.trim() == "1",
+                _ => {}
+            }
+        }
+    }
+    prefs
 }
 
-fn save_dark_pref(dark: bool) {
-    let _ = fs::write(config_dir().join("theme.txt"), if dark { "dark" } else { "light" });
+fn save_prefs(p: &BrowserPrefs) {
+    let data = format!(
+        "dark_mode={}\nvertical_tabs={}\nbookmarks_bar={}\ndefault_engine_idx={}\nsleep_secs={}\next_shield={}\next_midnight={}\next_clean_urls={}\next_reader={}\n",
+        if p.dark_mode { 1 } else { 0 },
+        if p.vertical_tabs { 1 } else { 0 },
+        if p.bookmarks_bar { 1 } else { 0 },
+        p.default_engine_idx,
+        p.sleep_secs,
+        if p.ext_shield { 1 } else { 0 },
+        if p.ext_midnight { 1 } else { 0 },
+        if p.ext_clean_urls { 1 } else { 0 },
+        if p.ext_reader { 1 } else { 0 },
+    );
+    let _ = fs::write(config_dir().join("prefs.txt"), data);
+}
+
+fn load_custom_extensions() -> Vec<(String, String, bool)> {
+    let mut list = Vec::new();
+    if let Ok(entries) = fs::read_dir(extensions_dir()) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                if name.ends_with(".js") || name.ends_with(".css") {
+                    if let Ok(code) = fs::read_to_string(&path) {
+                        list.push((name.to_string(), code, name.ends_with(".js")));
+                    }
+                }
+            }
+        }
+    }
+    list
 }
 
 fn load_bookmarks() -> Vec<(String, String)> {
     let path = config_dir().join("bookmarks.txt");
     let content = fs::read_to_string(path).unwrap_or_default();
-    content
+    let items: Vec<(String, String)> = content
         .lines()
         .filter_map(|line| {
             let trimmed = line.trim();
@@ -199,7 +333,17 @@ fn load_bookmarks() -> Vec<(String, String)> {
                 Some((trimmed.to_string(), trimmed.to_string()))
             }
         })
-        .collect()
+        .collect();
+    if items.is_empty() {
+        vec![
+            ("GitHub".to_string(), "https://github.com".to_string()),
+            ("Quartz Repo".to_string(), "https://github.com/alyoxx/quartz".to_string()),
+            ("ArchWiki".to_string(), "https://wiki.archlinux.org".to_string()),
+            ("DuckDuckGo".to_string(), "https://duckduckgo.com".to_string()),
+        ]
+    } else {
+        items
+    }
 }
 
 fn add_bookmark(title: &str, url: &str) {
@@ -226,13 +370,32 @@ fn remove_bookmark(url: &str) {
     let _ = fs::write(config_dir().join("bookmarks.txt"), kept.join("\n") + "\n");
 }
 
-fn resolve_query(raw: &str, default_engine_idx: usize) -> String {
+fn clean_tracking_url(url: &str) -> String {
+    if let Some((base, query)) = url.split_once('?') {
+        let filtered: Vec<&str> = query
+            .split('&')
+            .filter(|kv| {
+                let k = kv.split('=').next().unwrap_or("");
+                !k.starts_with("utm_") && k != "fbclid" && k != "gclid" && k != "mc_cid" && k != "igshid"
+            })
+            .collect();
+        if filtered.is_empty() {
+            base.to_string()
+        } else {
+            format!("{}?{}", base, filtered.join("&"))
+        }
+    } else {
+        url.to_string()
+    }
+}
+
+fn resolve_query(raw: &str, prefs: &BrowserPrefs) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return "quartz://start".to_string();
     }
     if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-        return trimmed.to_string();
+        return if prefs.ext_clean_urls { clean_tracking_url(trimmed) } else { trimmed.to_string() };
     }
     if trimmed.contains('.') && !trimmed.contains(' ') {
         return format!("https://{}", trimmed);
@@ -246,7 +409,7 @@ fn resolve_query(raw: &str, default_engine_idx: usize) -> String {
         }
     }
     let encoded = gtk::glib::Uri::escape_string(trimmed, None, true);
-    let eng = ENGINES.get(default_engine_idx).unwrap_or(&ENGINES[0]);
+    let eng = ENGINES.get(prefs.default_engine_idx).unwrap_or(&ENGINES[0]);
     eng.template.replacen("{}", encoded.as_str(), 1)
 }
 
@@ -257,40 +420,26 @@ fn html_escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> String {
-    let eng = ENGINES.get(engine_idx).unwrap_or(&ENGINES[0]);
+fn build_start_page_html(prefs: &BrowserPrefs, is_private: bool, custom_ext_count: usize) -> String {
+    let eng = ENGINES.get(prefs.default_engine_idx).unwrap_or(&ENGINES[0]);
     let bookmarks = load_bookmarks();
 
-    let bg = if dark {
-        "radial-gradient(ellipse 80% 55% at 50% -10%, rgba(10,132,255,0.22), transparent), linear-gradient(180deg, #0b0e14 0%, #111622 100%)"
+    let bg = if prefs.dark_mode {
+        "radial-gradient(ellipse 80% 55% at 50% -10%, rgba(10,132,255,0.22), transparent), linear-gradient(180deg, #090c12 0%, #101521 100%)"
     } else {
-        "radial-gradient(ellipse 80% 55% at 50% -10%, rgba(10,132,255,0.12), transparent), linear-gradient(180deg, #f6f8fb 0%, #eef2f8 100%)"
+        "radial-gradient(ellipse 80% 55% at 50% -10%, rgba(10,132,255,0.12), transparent), linear-gradient(180deg, #f5f7fb 0%, #eaeff7 100%)"
     };
-    let fg = if dark { "#f5f5f7" } else { "#1d1d1f" };
-    let muted = if dark { "#a1a1aa" } else { "#5f6368" };
-    let glass = if dark { "rgba(24, 29, 40, 0.78)" } else { "rgba(255, 255, 255, 0.85)" };
-    let glass_border = if dark { "rgba(255, 255, 255, 0.10)" } else { "rgba(0, 0, 0, 0.07)" };
-    let tile_bg = if dark { "rgba(255, 255, 255, 0.06)" } else { "rgba(255, 255, 255, 0.78)" };
+    let fg = if prefs.dark_mode { "#f5f5f7" } else { "#1d1d1f" };
+    let muted = if prefs.dark_mode { "#a1a1aa" } else { "#5f6368" };
+    let glass = if prefs.dark_mode { "rgba(22, 27, 38, 0.82)" } else { "rgba(255, 255, 255, 0.88)" };
+    let glass_border = if prefs.dark_mode { "rgba(255, 255, 255, 0.10)" } else { "rgba(0, 0, 0, 0.07)" };
+    let tile_bg = if prefs.dark_mode { "rgba(255, 255, 255, 0.055)" } else { "rgba(255, 255, 255, 0.82)" };
 
     let mut fav_cards = String::new();
-    let defaults = [
-        ("GitHub", "https://github.com", "G"),
-        ("DuckDuckGo", "https://duckduckgo.com", "D"),
-        ("ArchWiki", "https://wiki.archlinux.org", "A"),
-        ("Wikipedia", "https://en.wikipedia.org", "W"),
-        ("Proton", "https://proton.me", "P"),
-        ("Quartz Repo", "https://github.com/alyoxx/quartz", "Q"),
-    ];
-    for (name, url, letter) in defaults {
-        fav_cards.push_str(&format!(
-            "<a class='tile' href='{}'><div class='badge'>{}</div><span>{}</span></a>",
-            url, letter, name
-        ));
-    }
-    for (title, url) in bookmarks.into_iter().take(6) {
+    for (title, url) in bookmarks.into_iter().take(8) {
         let initial = title.chars().next().unwrap_or('★');
         fav_cards.push_str(&format!(
-            "<a class='tile' href='{}'><div class='badge bm'>{}</div><span>{}</span></a>",
+            "<a class='tile' href='{}'><div class='badge'>{}</div><span>{}</span></a>",
             html_escape(&url),
             html_escape(&initial.to_string()),
             html_escape(&title)
@@ -299,17 +448,18 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
 
     let mut engine_chips = String::new();
     for (i, e) in ENGINES.iter().enumerate() {
-        let active_cls = if i == engine_idx { " active" } else { "" };
+        let active_cls = if i == prefs.default_engine_idx { " active" } else { "" };
         engine_chips.push_str(&format!(
             "<button type='button' class='chip{}' data-template='{}' data-name='{}'>{}</button>",
             active_cls, e.template, e.name, e.name
         ));
     }
 
-    let badge_text = if is_private {
-        "Private Tab · History & cookies vanish on close"
+    let status_line = if is_private {
+        "Private Browsing · Zero History, Zero Cookies".to_string()
     } else {
-        "Quartz Shield Active · mimalloc Ultra-Light Engine"
+        let shield_txt = if prefs.ext_shield { "Shield ON" } else { "Shield OFF" };
+        format!("Quartz v1.0 · {} · {} Custom Extensions · mimalloc Engine", shield_txt, custom_ext_count)
     };
 
     format!(
@@ -330,18 +480,18 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 40px 24px;
+    padding: 36px 24px;
   }}
-  .wrap {{ width: 100%; max-width: 720px; text-align: center; }}
+  .wrap {{ width: 100%; max-width: 740px; text-align: center; }}
   .logo {{
-    width: 64px; height: 64px; margin: 0 auto 20px;
+    width: 64px; height: 64px; margin: 0 auto 18px;
     border-radius: 19px;
     background: linear-gradient(135deg, #3495ff, #0a84ff, #0b57d0);
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 18px 36px -12px rgba(10, 132, 255, 0.48);
   }}
-  h1 {{ font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }}
-  .sub {{ font-size: 13px; color: {muted}; margin-bottom: 28px; }}
+  h1 {{ font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }}
+  .sub {{ font-size: 12.5px; color: {muted}; margin-bottom: 26px; }}
   .search-box {{
     display: flex; align-items: center; gap: 10px;
     background: {glass};
@@ -349,7 +499,7 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
     border-radius: 999px;
     padding: 7px 8px 7px 20px;
     box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.16);
-    margin-bottom: 16px;
+    margin-bottom: 14px;
   }}
   .search-box input {{
     flex: 1; background: transparent; border: none; outline: none;
@@ -357,11 +507,11 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
   }}
   .search-box button {{
     background: #0a84ff; color: #fff; border: none;
-    border-radius: 999px; padding: 10px 20px; font-size: 13px; font-weight: 600;
+    border-radius: 999px; padding: 10px 22px; font-size: 13px; font-weight: 600;
     cursor: pointer;
   }}
   .search-box button:hover {{ background: #0071e3; }}
-  .chips {{ display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 36px; }}
+  .chips {{ display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-bottom: 34px; }}
   .chip {{
     border: 1px solid {glass_border};
     background: {tile_bg};
@@ -372,13 +522,9 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
     cursor: pointer;
   }}
   .chip.active {{ background: #0a84ff; color: #fff; border-color: transparent; }}
-  .section-label {{
-    text-align: left; font-size: 12px; font-weight: 600; color: {muted};
-    margin-bottom: 12px; padding-left: 4px;
-  }}
   .grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
     gap: 12px;
   }}
   .tile {{
@@ -397,7 +543,6 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
     display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 16px;
   }}
-  .badge.bm {{ background: rgba(48, 209, 88, 0.15); color: #30d158; }}
   .tile span {{
     font-size: 12px; font-weight: 500;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -413,13 +558,12 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
       </svg>
     </div>
     <h1>Quartz</h1>
-    <p class="sub">{badge_text}</p>
+    <p class="sub">{status_line}</p>
     <form id="sf" class="search-box">
       <input id="sq" type="text" placeholder="Search {eng_name} or enter a website..." autofocus />
       <button type="submit">Search</button>
     </form>
     <div class="chips" id="chips">{engine_chips}</div>
-    <div class="section-label">Favorites</div>
     <div class="grid">{fav_cards}</div>
   </div>
   <script>
@@ -451,7 +595,7 @@ fn build_start_page_html(dark: bool, engine_idx: usize, is_private: bool) -> Str
         glass = glass,
         glass_border = glass_border,
         tile_bg = tile_bg,
-        badge_text = badge_text,
+        status_line = status_line,
         eng_name = eng.name,
         eng_tpl = eng.template,
         engine_chips = engine_chips,
@@ -471,11 +615,13 @@ fn build_settings() -> Settings {
     settings
 }
 
-fn build_user_content(shield_enabled: bool) -> UserContentManager {
-    let ucm = UserContentManager::new();
-    if shield_enabled {
+fn apply_extensions_to_manager(ucm: &UserContentManager, prefs: &BrowserPrefs) {
+    ucm.remove_all_style_sheets();
+    ucm.remove_all_scripts();
+
+    if prefs.ext_shield {
         let sheet = UserStyleSheet::new(
-            SHIELD_CSS,
+            UBLOCK_LITE_CSS,
             UserContentInjectedFrames::AllFrames,
             UserStyleLevel::User,
             &[],
@@ -483,7 +629,48 @@ fn build_user_content(shield_enabled: bool) -> UserContentManager {
         );
         ucm.add_style_sheet(&sheet);
     }
-    ucm
+    if prefs.ext_midnight {
+        let sheet = UserStyleSheet::new(
+            MIDNIGHT_DARK_CSS,
+            UserContentInjectedFrames::TopFrame,
+            UserStyleLevel::User,
+            &[],
+            &[],
+        );
+        ucm.add_style_sheet(&sheet);
+    }
+    if prefs.ext_reader {
+        let sheet = UserStyleSheet::new(
+            READER_MODE_CSS,
+            UserContentInjectedFrames::TopFrame,
+            UserStyleLevel::User,
+            &[],
+            &[],
+        );
+        ucm.add_style_sheet(&sheet);
+    }
+
+    for (_name, code, is_js) in load_custom_extensions() {
+        if is_js {
+            let script = UserScript::new(
+                &code,
+                UserContentInjectedFrames::AllFrames,
+                UserScriptInjectionTime::End,
+                &[],
+                &[],
+            );
+            ucm.add_script(&script);
+        } else {
+            let sheet = UserStyleSheet::new(
+                &code,
+                UserContentInjectedFrames::AllFrames,
+                UserStyleLevel::User,
+                &[],
+                &[],
+            );
+            ucm.add_style_sheet(&sheet);
+        }
+    }
 }
 
 fn apply_theme(window: &ApplicationWindow, dark: bool) {
@@ -519,6 +706,14 @@ fn sync_active_tab_ui(
     progress_bar: &ProgressBar,
 ) {
     for t in &state.tabs {
+        let visible_in_ws = state.active_workspace.map(|ws| ws == t.workspace).unwrap_or(true);
+        t.pill_box.set_visible(visible_in_ws || t.pinned || t.id == state.active_id);
+        if t.pinned {
+            t.pill_box.add_css_class("quartz-tab-pinned");
+        } else {
+            t.pill_box.remove_css_class("quartz-tab-pinned");
+        }
+
         if t.id == state.active_id {
             t.pill_box.add_css_class("quartz-tab-active");
             stack.set_visible_child(&t.webview);
@@ -545,6 +740,44 @@ fn sync_active_tab_ui(
         } else {
             t.pill_box.remove_css_class("quartz-tab-active");
         }
+    }
+}
+
+fn rebuild_bookmarks_bar(
+    bar_box: &GtkBox,
+    state: &Rc<RefCell<BrowserState>>,
+    stack: &Stack,
+    h_strip: &GtkBox,
+    v_strip: &GtkBox,
+    omnibox: &Entry,
+    reload_btn: &Button,
+    progress_bar: &ProgressBar,
+    normal_session: &NetworkSession,
+    private_session: &NetworkSession,
+    context: &WebContext,
+) {
+    while let Some(child) = bar_box.first_child() {
+        bar_box.remove(&child);
+    }
+    for (title, url) in load_bookmarks().into_iter().take(10) {
+        let btn = Button::with_label(&title);
+        btn.add_css_class("quartz-bm-chip");
+        let st = state.clone();
+        let stk = stack.clone();
+        let hs = h_strip.clone();
+        let vs = v_strip.clone();
+        let om = omnibox.clone();
+        let rb = reload_btn.clone();
+        let pb = progress_bar.clone();
+        let ns = normal_session.clone();
+        let ps = private_session.clone();
+        let cx = context.clone();
+        let u = url.clone();
+        btn.connect_clicked(move |_| {
+            let ws = st.borrow().active_workspace.unwrap_or(Workspace::Personal);
+            open_tab(&st, &stk, &hs, &vs, &om, &rb, &pb, &ns, &ps, &cx, Some(&u), false, ws);
+        });
+        bar_box.append(&btn);
     }
 }
 
@@ -606,7 +839,8 @@ fn attach_download_handler(session: &NetworkSession, state: &Rc<RefCell<BrowserS
 fn open_tab(
     state: &Rc<RefCell<BrowserState>>,
     stack: &Stack,
-    tab_strip: &GtkBox,
+    h_strip: &GtkBox,
+    v_strip: &GtkBox,
     omnibox: &Entry,
     reload_btn: &Button,
     progress_bar: &ProgressBar,
@@ -615,20 +849,18 @@ fn open_tab(
     context: &WebContext,
     initial_uri: Option<&str>,
     is_private: bool,
+    workspace: Workspace,
 ) {
-    let (tab_id, shield_enabled, dark_mode, engine_idx) = {
+    let (tab_id, prefs) = {
         let mut s = state.borrow_mut();
         s.next_tab_seq += 1;
-        (
-            format!("tab-{}", s.next_tab_seq),
-            s.shield_enabled,
-            s.dark_mode,
-            s.default_engine_idx,
-        )
+        (format!("tab-{}", s.next_tab_seq), s.prefs.clone())
     };
 
     let sess = if is_private { private_session } else { normal_session };
-    let ucm = build_user_content(shield_enabled);
+    let ucm = UserContentManager::new();
+    apply_extensions_to_manager(&ucm, &prefs);
+
     let webview = WebView::builder()
         .web_context(context)
         .network_session(sess)
@@ -638,12 +870,14 @@ fn open_tab(
     webview.set_hexpand(true);
     webview.set_vexpand(true);
 
+    let ext_count = load_custom_extensions().len();
     let is_start = initial_uri.is_none() || initial_uri == Some("quartz://start");
     if is_start {
-        let html = build_start_page_html(dark_mode, engine_idx, is_private);
+        let html = build_start_page_html(&prefs, is_private, ext_count);
         webview.load_html(&html, Some("about:blank"));
     } else if let Some(u) = initial_uri {
-        webview.load_uri(u);
+        let clean = if prefs.ext_clean_urls { clean_tracking_url(u) } else { u.to_string() };
+        webview.load_uri(&clean);
     }
 
     stack.add_named(&webview, Some(&tab_id));
@@ -676,6 +910,7 @@ fn open_tab(
     let select_btn = Button::new();
     select_btn.set_has_frame(false);
     select_btn.add_css_class("quartz-tab-select");
+    select_btn.set_hexpand(true);
     select_btn.set_child(Some(&select_inner));
 
     let close_btn = Button::from_icon_name("window-close-symbolic");
@@ -684,7 +919,12 @@ fn open_tab(
 
     pill_box.append(&select_btn);
     pill_box.append(&close_btn);
-    tab_strip.append(&pill_box);
+
+    if prefs.vertical_tabs {
+        v_strip.append(&pill_box);
+    } else {
+        h_strip.append(&pill_box);
+    }
 
     {
         let mut s = state.borrow_mut();
@@ -695,9 +935,12 @@ fn open_tab(
             title_label: title_label.clone(),
             last_active: Instant::now(),
             frozen: false,
+            pinned: false,
             is_private,
             is_start_page: is_start,
+            workspace,
             saved_uri: initial_uri.unwrap_or("quartz://start").to_string(),
+            title_text: initial_title.to_string(),
         });
         s.active_id = tab_id.clone();
         sync_active_tab_ui(&s, stack, omnibox, reload_btn, progress_bar);
@@ -714,15 +957,15 @@ fn open_tab(
         select_btn.connect_clicked(move |_| {
             let mut s = st.borrow_mut();
             s.active_id = tid.clone();
-            let dark = s.dark_mode;
-            let eng_idx = s.default_engine_idx;
+            let prefs_snap = s.prefs.clone();
+            let ec = load_custom_extensions().len();
             for t in &mut s.tabs {
                 if t.id == tid {
                     t.last_active = Instant::now();
                     if t.frozen {
                         t.frozen = false;
                         if t.is_start_page {
-                            t.webview.load_html(&build_start_page_html(dark, eng_idx, t.is_private), Some("about:blank"));
+                            t.webview.load_html(&build_start_page_html(&prefs_snap, t.is_private, ec), Some("about:blank"));
                         } else {
                             t.webview.load_uri(&t.saved_uri);
                         }
@@ -738,25 +981,32 @@ fn open_tab(
         let st = state.clone();
         let tid = tab_id.clone();
         let stk = stack.clone();
-        let strip = tab_strip.clone();
+        let hs = h_strip.clone();
+        let vs = v_strip.clone();
         let omni = omnibox.clone();
         let rbtn = reload_btn.clone();
         let pbar = progress_bar.clone();
         close_btn.connect_clicked(move |_| {
             let mut s = st.borrow_mut();
+            let prefs_snap = s.prefs.clone();
+            let ec = load_custom_extensions().len();
             if s.tabs.len() <= 1 {
                 if let Some(only) = s.tabs.first_mut() {
                     only.is_start_page = true;
                     only.saved_uri = "quartz://start".to_string();
                     only.title_label.set_text(if only.is_private { "Private Tab" } else { "Start Page" });
-                    only.webview.load_html(&build_start_page_html(s.dark_mode, s.default_engine_idx, only.is_private), Some("about:blank"));
+                    only.webview.load_html(&build_start_page_html(&prefs_snap, only.is_private, ec), Some("about:blank"));
                     sync_active_tab_ui(&s, &stk, &omni, &rbtn, &pbar);
                 }
                 return;
             }
             if let Some(pos) = s.tabs.iter().position(|t| t.id == tid) {
                 let removed = s.tabs.remove(pos);
-                strip.remove(&removed.pill_box);
+                if removed.pill_box.parent().as_ref() == Some(hs.upcast_ref()) {
+                    hs.remove(&removed.pill_box);
+                } else if removed.pill_box.parent().as_ref() == Some(vs.upcast_ref()) {
+                    vs.remove(&removed.pill_box);
+                }
                 stk.remove(&removed.webview);
                 if s.active_id == tid {
                     let next_idx = pos.min(s.tabs.len() - 1);
@@ -767,7 +1017,7 @@ fn open_tab(
         });
     }
 
-    // Title updates
+    // Title Updates
     {
         let st = state.clone();
         let tid = tab_id.clone();
@@ -782,6 +1032,7 @@ fn open_tab(
                     if let Some(t) = st.borrow_mut().tabs.iter_mut().find(|t| t.id == tid) {
                         if !is_start_title {
                             t.is_start_page = false;
+                            t.title_text = title.to_string();
                         }
                     }
                 }
@@ -789,7 +1040,7 @@ fn open_tab(
         });
     }
 
-    // URI updates
+    // URI Updates
     {
         let st = state.clone();
         let tid = tab_id.clone();
@@ -810,7 +1061,7 @@ fn open_tab(
         });
     }
 
-    // Progress & Loading icon updates
+    // Progress Updates
     {
         let st = state.clone();
         let tid = tab_id.clone();
@@ -845,6 +1096,24 @@ fn open_tab(
     }
 }
 
+fn switch_tab_layout(state: &Rc<RefCell<BrowserState>>, h_wrap: &GtkBox, v_wrap: &GtkBox, h_strip: &GtkBox, v_strip: &GtkBox) {
+    let vertical = state.borrow().prefs.vertical_tabs;
+    h_wrap.set_visible(!vertical);
+    v_wrap.set_visible(vertical);
+    for t in &state.borrow().tabs {
+        let parent = t.pill_box.parent();
+        if vertical {
+            if parent.as_ref() == Some(h_strip.upcast_ref()) {
+                h_strip.remove(&t.pill_box);
+                v_strip.append(&t.pill_box);
+            }
+        } else if parent.as_ref() == Some(v_strip.upcast_ref()) {
+            v_strip.remove(&t.pill_box);
+            h_strip.append(&t.pill_box);
+        }
+    }
+}
+
 fn main() {
     let app = Application::builder()
         .application_id("dev.quartz.LinuxBrowser")
@@ -852,6 +1121,7 @@ fn main() {
 
     app.connect_activate(|app| {
         apply_quartz_css();
+        let _ = extensions_dir();
 
         let mut mem = MemoryPressureSettings::new();
         mem.set_memory_limit(192);
@@ -871,13 +1141,18 @@ fn main() {
         );
         let private_session = NetworkSession::new_ephemeral();
 
-        let initial_dark = load_dark_pref();
+        let prefs = load_prefs();
+        let initial_dark = prefs.dark_mode;
+        let initial_vertical = prefs.vertical_tabs;
+        let initial_bm_bar = prefs.bookmarks_bar;
+        let initial_eng_idx = prefs.default_engine_idx;
+
         let state = Rc::new(RefCell::new(BrowserState {
             tabs: Vec::new(),
             active_id: String::new(),
-            default_engine_idx: 0,
-            shield_enabled: true,
-            dark_mode: initial_dark,
+            active_workspace: None,
+            split_mode: false,
+            prefs,
             next_tab_seq: 0,
             downloads: Vec::new(),
         }));
@@ -887,20 +1162,28 @@ fn main() {
         let window = ApplicationWindow::builder()
             .application(app)
             .title("Quartz")
-            .default_width(1320)
-            .default_height(860)
+            .default_width(1360)
+            .default_height(880)
             .build();
         window.add_css_class("quartz-window");
         apply_theme(&window, initial_dark);
 
-        // Unified Apple Safari-Style HeaderBar
+        // Unified Apple Toolbar
         let header = HeaderBar::new();
         header.add_css_class("quartz-header");
+
+        let sidebar_btn = Button::from_icon_name("sidebar-show-symbolic");
+        sidebar_btn.set_tooltip_text(Some("Toggle Vertical Sidebar Tabs"));
+        sidebar_btn.add_css_class("quartz-icon-btn");
+        if initial_vertical {
+            sidebar_btn.add_css_class("quartz-active-toggle");
+        }
 
         let back_btn = Button::from_icon_name("go-previous-symbolic");
         let fwd_btn = Button::from_icon_name("go-next-symbolic");
         let reload_btn = Button::from_icon_name("view-refresh-symbolic");
         let home_btn = Button::from_icon_name("go-home-symbolic");
+        header.pack_start(&sidebar_btn);
         for b in [&back_btn, &fwd_btn, &reload_btn, &home_btn] {
             b.add_css_class("quartz-icon-btn");
             header.pack_start(b);
@@ -913,17 +1196,21 @@ fn main() {
 
         let engine_btn = MenuButton::new();
         engine_btn.add_css_class("quartz-engine-chip");
-        engine_btn.set_label(ENGINES[0].short);
+        engine_btn.set_label(ENGINES.get(initial_eng_idx).unwrap_or(&ENGINES[0]).short);
         let engine_popover = Popover::new();
         engine_popover.add_css_class("quartz-popover");
         engine_btn.set_popover(Some(&engine_popover));
 
         let omnibox = Entry::builder()
-            .placeholder_text("Search or enter website name")
+            .placeholder_text("Search, URL, or Cmd+K palette")
             .hexpand(true)
             .has_frame(false)
             .build();
         omnibox.add_css_class("quartz-omnibox-input");
+
+        let reader_btn = Button::with_label("Aa");
+        reader_btn.set_tooltip_text(Some("Toggle Apple Reader Mode"));
+        reader_btn.add_css_class("quartz-mini-pill");
 
         let shield_btn = MenuButton::new();
         shield_btn.set_icon_name("security-high-symbolic");
@@ -935,16 +1222,38 @@ fn main() {
 
         omnibox_shell.append(&engine_btn);
         omnibox_shell.append(&omnibox);
+        omnibox_shell.append(&reader_btn);
         omnibox_shell.append(&shield_btn);
         header.set_title_widget(Some(&omnibox_shell));
 
-        // Right Toolbar Actions (pack_end packs right-to-left)
-        let menu_btn = MenuButton::new();
-        menu_btn.set_icon_name("open-menu-symbolic");
-        menu_btn.add_css_class("quartz-icon-btn");
-        let menu_popover = Popover::new();
-        menu_popover.add_css_class("quartz-popover");
-        menu_btn.set_popover(Some(&menu_popover));
+        // Right Power Actions (Chromium Settings + Extensions + Split + Tabs + Downloads)
+        let settings_btn = MenuButton::new();
+        settings_btn.set_icon_name("emblem-system-symbolic");
+        settings_btn.set_tooltip_text(Some("Chromium-Style Settings & Performance"));
+        settings_btn.add_css_class("quartz-icon-btn");
+        let settings_popover = Popover::new();
+        settings_popover.add_css_class("quartz-popover");
+        settings_btn.set_popover(Some(&settings_popover));
+
+        let ext_btn = MenuButton::new();
+        ext_btn.set_icon_name("application-x-addon-symbolic");
+        ext_btn.set_tooltip_text(Some("Extensions & UserScripts"));
+        ext_btn.add_css_class("quartz-icon-btn");
+        let ext_popover = Popover::new();
+        ext_popover.add_css_class("quartz-popover");
+        ext_btn.set_popover(Some(&ext_popover));
+
+        let cmd_btn = MenuButton::new();
+        cmd_btn.set_icon_name("system-search-symbolic");
+        cmd_btn.set_tooltip_text(Some("Command Palette & Tab Search (Ctrl+K)"));
+        cmd_btn.add_css_class("quartz-icon-btn");
+        let cmd_popover = Popover::new();
+        cmd_popover.add_css_class("quartz-popover");
+        cmd_btn.set_popover(Some(&cmd_popover));
+
+        let split_btn = Button::from_icon_name("view-dual-symbolic");
+        split_btn.set_tooltip_text(Some("Toggle Side-by-Side Split View (Ctrl+\\)"));
+        split_btn.add_css_class("quartz-icon-btn");
 
         let downloads_btn = MenuButton::new();
         downloads_btn.set_icon_name("folder-download-symbolic");
@@ -964,32 +1273,49 @@ fn main() {
         bookmarks_popover.add_css_class("quartz-popover");
         bookmarks_btn.set_popover(Some(&bookmarks_popover));
 
-        header.pack_end(&menu_btn);
+        header.pack_end(&settings_btn);
+        header.pack_end(&ext_btn);
         header.pack_end(&downloads_btn);
+        header.pack_end(&split_btn);
+        header.pack_end(&cmd_btn);
         header.pack_end(&private_btn);
         header.pack_end(&bookmarks_btn);
         window.set_titlebar(Some(&header));
 
-        // Root Layout: Pill Tab Strip + Slim Progress Bar + Find Bar + WebView Stack
+        // Root Layout
         let root_vbox = GtkBox::new(Orientation::Vertical, 0);
 
-        let tabbar_wrap = GtkBox::new(Orientation::Horizontal, 8);
-        tabbar_wrap.add_css_class("quartz-tabbar-wrap");
+        // Horizontal Tab Bar Wrapper
+        let h_tabbar_wrap = GtkBox::new(Orientation::Horizontal, 6);
+        h_tabbar_wrap.add_css_class("quartz-tabbar-wrap");
+        h_tabbar_wrap.set_visible(!initial_vertical);
 
-        let tab_scroll = ScrolledWindow::builder()
+        let h_tab_scroll = ScrolledWindow::builder()
             .hscrollbar_policy(PolicyType::Automatic)
             .vscrollbar_policy(PolicyType::Never)
             .hexpand(true)
             .build();
-        let tab_strip = GtkBox::new(Orientation::Horizontal, 6);
-        tab_scroll.set_child(Some(&tab_strip));
+        let h_tab_strip = GtkBox::new(Orientation::Horizontal, 6);
+        h_tab_scroll.set_child(Some(&h_tab_strip));
 
-        let new_tab_btn = Button::from_icon_name("list-add-symbolic");
-        new_tab_btn.set_tooltip_text(Some("New Tab (Ctrl+T)"));
-        new_tab_btn.add_css_class("quartz-icon-btn");
+        let h_pin_btn = Button::with_label("Pin");
+        h_pin_btn.set_tooltip_text(Some("Pin / Unpin Current Tab"));
+        h_pin_btn.add_css_class("quartz-mini-pill");
+        let h_new_tab_btn = Button::from_icon_name("list-add-symbolic");
+        h_new_tab_btn.add_css_class("quartz-icon-btn");
 
-        tabbar_wrap.append(&tab_scroll);
-        tabbar_wrap.append(&new_tab_btn);
+        h_tabbar_wrap.append(&h_tab_scroll);
+        h_tabbar_wrap.append(&h_pin_btn);
+        h_tabbar_wrap.append(&h_new_tab_btn);
+
+        // Toggleable Bookmarks Bar
+        let bm_revealer = Revealer::builder()
+            .transition_type(RevealerTransitionType::SlideDown)
+            .reveal_child(initial_bm_bar)
+            .build();
+        let bm_bar_box = GtkBox::new(Orientation::Horizontal, 4);
+        bm_bar_box.add_css_class("quartz-bookmarks-bar");
+        bm_revealer.set_child(Some(&bm_bar_box));
 
         let progress_bar = ProgressBar::new();
         progress_bar.add_css_class("quartz-progress");
@@ -1016,25 +1342,184 @@ fn main() {
         find_box.append(&find_close);
         find_revealer.set_child(Some(&find_box));
 
+        // Body Area: Vertical Sidebar + Split Paned (Primary Stack + Secondary Split WebView)
+        let body_hbox = GtkBox::new(Orientation::Horizontal, 0);
+        body_hbox.set_vexpand(true);
+
+        let v_sidebar = GtkBox::new(Orientation::Vertical, 8);
+        v_sidebar.add_css_class("quartz-sidebar");
+        v_sidebar.set_visible(initial_vertical);
+
+        let ws_row = GtkBox::new(Orientation::Horizontal, 4);
+        let ws_all = Button::with_label("All");
+        let ws_per = Button::with_label("Personal");
+        let ws_wrk = Button::with_label("Work");
+        let ws_dev = Button::with_label("Dev");
+        for b in [&ws_all, &ws_per, &ws_wrk, &ws_dev] {
+            b.add_css_class("quartz-group-chip");
+            ws_row.append(b);
+        }
+        ws_all.add_css_class("quartz-group-active");
+
+        let v_scroll = ScrolledWindow::builder()
+            .hscrollbar_policy(PolicyType::Never)
+            .vscrollbar_policy(PolicyType::Automatic)
+            .vexpand(true)
+            .build();
+        let v_tab_strip = GtkBox::new(Orientation::Vertical, 5);
+        v_scroll.set_child(Some(&v_tab_strip));
+
+        let v_footer = GtkBox::new(Orientation::Horizontal, 6);
+        let v_new_tab_btn = Button::with_label("+ New Tab");
+        v_new_tab_btn.add_css_class("quartz-menu-row");
+        v_new_tab_btn.set_hexpand(true);
+        let v_pin_btn = Button::with_label("Pin");
+        v_pin_btn.add_css_class("quartz-mini-pill");
+        v_footer.append(&v_new_tab_btn);
+        v_footer.append(&v_pin_btn);
+
+        v_sidebar.append(&ws_row);
+        v_sidebar.append(&v_scroll);
+        v_sidebar.append(&v_footer);
+
         let stack = Stack::new();
         stack.set_transition_type(StackTransitionType::Crossfade);
         stack.set_transition_duration(120);
         stack.set_hexpand(true);
         stack.set_vexpand(true);
 
-        root_vbox.append(&tabbar_wrap);
+        let split_ucm = UserContentManager::new();
+        apply_extensions_to_manager(&split_ucm, &state.borrow().prefs);
+        let split_webview = WebView::builder()
+            .web_context(&context)
+            .network_session(&normal_session)
+            .user_content_manager(&split_ucm)
+            .settings(&build_settings())
+            .build();
+        split_webview.set_hexpand(true);
+        split_webview.set_vexpand(true);
+        split_webview.set_visible(false);
+
+        let paned = Paned::new(Orientation::Horizontal);
+        paned.set_hexpand(true);
+        paned.set_vexpand(true);
+        paned.set_start_child(Some(&stack));
+        paned.set_end_child(Some(&split_webview));
+        paned.set_resize_start_child(true);
+        paned.set_resize_end_child(true);
+
+        body_hbox.append(&v_sidebar);
+        body_hbox.append(&paned);
+
+        root_vbox.append(&h_tabbar_wrap);
+        root_vbox.append(&bm_revealer);
         root_vbox.append(&progress_bar);
         root_vbox.append(&find_revealer);
-        root_vbox.append(&stack);
+        root_vbox.append(&body_hbox);
         window.set_child(Some(&root_vbox));
 
-        // Open initial Apple-Style Start Page Tab
+        // Initial Start Page Tab + Bookmarks Bar
         open_tab(
-            &state, &stack, &tab_strip, &omnibox, &reload_btn, &progress_bar,
-            &normal_session, &private_session, &context, None, false,
+            &state, &stack, &h_tab_strip, &v_tab_strip, &omnibox, &reload_btn, &progress_bar,
+            &normal_session, &private_session, &context, None, false, Workspace::Personal,
+        );
+        rebuild_bookmarks_bar(
+            &bm_bar_box, &state, &stack, &h_tab_strip, &v_tab_strip, &omnibox, &reload_btn, &progress_bar,
+            &normal_session, &private_session, &context,
         );
 
-        // Engine Picker Popover Content
+        // Workspace Filter Clicks in Vertical Sidebar
+        {
+            let binds = [
+                (ws_all.clone(), None),
+                (ws_per.clone(), Some(Workspace::Personal)),
+                (ws_wrk.clone(), Some(Workspace::Work)),
+                (ws_dev.clone(), Some(Workspace::Dev)),
+            ];
+            let all_btns = [ws_all, ws_per, ws_wrk, ws_dev];
+            for (btn, target_ws) in binds {
+                let st = state.clone();
+                let stk = stack.clone();
+                let om = omnibox.clone();
+                let rb = reload_btn.clone();
+                let pb = progress_bar.clone();
+                let btns = all_btns.clone();
+                let b_ref = btn.clone();
+                btn.connect_clicked(move |_| {
+                    for x in &btns {
+                        x.remove_css_class("quartz-group-active");
+                    }
+                    b_ref.add_css_class("quartz-group-active");
+                    let mut s = st.borrow_mut();
+                    s.active_workspace = target_ws;
+                    sync_active_tab_ui(&s, &stk, &om, &rb, &pb);
+                });
+            }
+        }
+
+        // Toggle Vertical Sidebar Tabs
+        {
+            let st = state.clone();
+            let hw = h_tabbar_wrap.clone();
+            let vw = v_sidebar.clone();
+            let hs = h_tab_strip.clone();
+            let vs = v_tab_strip.clone();
+            let sb = sidebar_btn.clone();
+            sidebar_btn.connect_clicked(move |_| {
+                let v = {
+                    let mut s = st.borrow_mut();
+                    s.prefs.vertical_tabs = !s.prefs.vertical_tabs;
+                    save_prefs(&s.prefs);
+                    s.prefs.vertical_tabs
+                };
+                if v { sb.add_css_class("quartz-active-toggle"); } else { sb.remove_css_class("quartz-active-toggle"); }
+                switch_tab_layout(&st, &hw, &vw, &hs, &vs);
+            });
+        }
+
+        // Toggle Pin Tab
+        for pbtn in [&h_pin_btn, &v_pin_btn] {
+            let st = state.clone();
+            let stk = stack.clone();
+            let om = omnibox.clone();
+            let rb = reload_btn.clone();
+            let pb = progress_bar.clone();
+            pbtn.connect_clicked(move |_| {
+                let mut s = st.borrow_mut();
+                let aid = s.active_id.clone();
+                if let Some(t) = s.tabs.iter_mut().find(|t| t.id == aid) {
+                    t.pinned = !t.pinned;
+                }
+                sync_active_tab_ui(&s, &stk, &om, &rb, &pb);
+            });
+        }
+
+        // Toggle Split View
+        {
+            let st = state.clone();
+            let swv = split_webview.clone();
+            let spb = split_btn.clone();
+            let pnd = paned.clone();
+            split_btn.connect_clicked(move |_| {
+                let active = {
+                    let mut s = st.borrow_mut();
+                    s.split_mode = !s.split_mode;
+                    s.split_mode
+                };
+                swv.set_visible(active);
+                if active {
+                    spb.add_css_class("quartz-active-toggle");
+                    pnd.set_position(650);
+                    let prefs_snap = st.borrow().prefs.clone();
+                    let ec = load_custom_extensions().len();
+                    swv.load_html(&build_start_page_html(&prefs_snap, false, ec), Some("about:blank"));
+                } else {
+                    spb.remove_css_class("quartz-active-toggle");
+                }
+            });
+        }
+
+        // Engine Picker Popover
         {
             let box_list = GtkBox::new(Orientation::Vertical, 2);
             let hdr = Label::new(Some("SEARCH ENGINE"));
@@ -1051,7 +1536,11 @@ fn main() {
                 let ebtn = engine_btn.clone();
                 let epop = engine_popover.clone();
                 row.connect_clicked(move |_| {
-                    st.borrow_mut().default_engine_idx = idx;
+                    {
+                        let mut s = st.borrow_mut();
+                        s.prefs.default_engine_idx = idx;
+                        save_prefs(&s.prefs);
+                    }
                     ebtn.set_label(eng.short);
                     epop.popdown();
                 });
@@ -1060,37 +1549,315 @@ fn main() {
             engine_popover.set_child(Some(&box_list));
         }
 
-        // Shield Popover Content
+        // Extensions Manager Popover (uBlock Lite, Midnight Dark, Clean URLs, Reader + Custom Folder!)
+        {
+            let epop = ext_popover.clone();
+            let st = state.clone();
+            epop.connect_show(move |pop| {
+                let vbox = GtkBox::new(Orientation::Vertical, 4);
+                let hdr = Label::new(Some("EXTENSIONS & USERSCRIPTS"));
+                hdr.add_css_class("quartz-section-title");
+                hdr.set_xalign(0.0);
+                vbox.append(&hdr);
+
+                let prefs = st.borrow().prefs.clone();
+                let custom_exts = load_custom_extensions();
+
+                let items = [
+                    ("uBlock Lite Shield", prefs.ext_shield, 0),
+                    ("Midnight Auto-Dark Web", prefs.ext_midnight, 1),
+                    ("Clean Tracking URLs", prefs.ext_clean_urls, 2),
+                    ("Apple Reader Typography", prefs.ext_reader, 3),
+                ];
+
+                for (name, enabled, kind) in items {
+                    let row = Button::with_label(&format!("{}  ·  {}", name, if enabled { "ON" } else { "OFF" }));
+                    row.add_css_class("quartz-menu-row");
+                    if let Some(l) = row.child().and_then(|c| c.downcast::<Label>().ok()) {
+                        l.set_xalign(0.0);
+                    }
+                    let st_r = st.clone();
+                    let p_r = pop.clone();
+                    row.connect_clicked(move |_| {
+                        let new_prefs = {
+                            let mut s = st_r.borrow_mut();
+                            match kind {
+                                0 => s.prefs.ext_shield = !s.prefs.ext_shield,
+                                1 => s.prefs.ext_midnight = !s.prefs.ext_midnight,
+                                2 => s.prefs.ext_clean_urls = !s.prefs.ext_clean_urls,
+                                _ => s.prefs.ext_reader = !s.prefs.ext_reader,
+                            }
+                            save_prefs(&s.prefs);
+                            s.prefs.clone()
+                        };
+                        for t in &st_r.borrow().tabs {
+                            if let Some(ucm) = t.webview.user_content_manager() {
+                                apply_extensions_to_manager(&ucm, &new_prefs);
+                                if !t.is_start_page {
+                                    t.webview.reload();
+                                }
+                            }
+                        }
+                        p_r.popdown();
+                    });
+                    vbox.append(&row);
+                }
+
+                vbox.append(&Separator::new(Orientation::Horizontal));
+                let custom_lbl = Label::new(Some(&format!(
+                    "Custom Folder ({} loaded): ~/.config/quartz-browser/extensions/",
+                    custom_exts.len()
+                )));
+                custom_lbl.add_css_class("quartz-muted-label");
+                custom_lbl.set_xalign(0.0);
+                vbox.append(&custom_lbl);
+
+                let add_sample = Button::with_label("+ Install Sample Smooth-Focus UserScript");
+                add_sample.add_css_class("quartz-menu-row");
+                let st_s = st.clone();
+                let pop_s = pop.clone();
+                add_sample.connect_clicked(move |_| {
+                    let sample_path = extensions_dir().join("quartz-focus.user.js");
+                    let _ = fs::write(
+                        sample_path,
+                        "document.documentElement.style.scrollBehavior = 'smooth';",
+                    );
+                    let prefs_snap = st_s.borrow().prefs.clone();
+                    for t in &st_s.borrow().tabs {
+                        if let Some(ucm) = t.webview.user_content_manager() {
+                            apply_extensions_to_manager(&ucm, &prefs_snap);
+                        }
+                    }
+                    pop_s.popdown();
+                });
+                vbox.append(&add_sample);
+                pop.set_child(Some(&vbox));
+            });
+        }
+
+        // Chromium-Style Categorized Settings Popover
+        {
+            let spop = settings_popover.clone();
+            let st = state.clone();
+            let win = window.clone();
+            let bmr = bm_revealer.clone();
+            let hw = h_tabbar_wrap.clone();
+            let vw = v_sidebar.clone();
+            let hs = h_tab_strip.clone();
+            let vs = v_tab_strip.clone();
+            let sb = sidebar_btn.clone();
+            let stk = stack.clone();
+            spop.connect_show(move |pop| {
+                let p = st.borrow().prefs.clone();
+                let ec = load_custom_extensions().len();
+                let vbox = GtkBox::new(Orientation::Vertical, 4);
+
+                let h1 = Label::new(Some("APPEARANCE & LAYOUT"));
+                h1.add_css_class("quartz-section-title");
+                h1.set_xalign(0.0);
+                vbox.append(&h1);
+
+                let b_theme = Button::with_label(&format!("Theme: {}  (Click to Switch)", if p.dark_mode { "Dark" } else { "Light" }));
+                let b_tabs = Button::with_label(&format!("Tab Mode: {}", if p.vertical_tabs { "Vertical Sidebar" } else { "Horizontal Pills" }));
+                let b_bm = Button::with_label(&format!("Bookmarks Bar: {}", if p.bookmarks_bar { "Visible" } else { "Hidden" }));
+                for b in [&b_theme, &b_tabs, &b_bm] {
+                    b.add_css_class("quartz-menu-row");
+                    if let Some(l) = b.child().and_then(|c| c.downcast::<Label>().ok()) { l.set_xalign(0.0); }
+                    vbox.append(b);
+                }
+
+                vbox.append(&Separator::new(Orientation::Horizontal));
+                let h2 = Label::new(Some("PERFORMANCE & MEMORY SAVER"));
+                h2.add_css_class("quartz-section-title");
+                h2.set_xalign(0.0);
+                vbox.append(&h2);
+
+                let sleep_txt = if p.sleep_secs == 0 { "Never".to_string() } else { format!("{}s", p.sleep_secs) };
+                let b_sleep = Button::with_label(&format!("Idle Tab Sleep Timer: {} (Cycle)", sleep_txt));
+                b_sleep.add_css_class("quartz-menu-row");
+                if let Some(l) = b_sleep.child().and_then(|c| c.downcast::<Label>().ok()) { l.set_xalign(0.0); }
+                vbox.append(&b_sleep);
+
+                vbox.append(&Separator::new(Orientation::Horizontal));
+                let h3 = Label::new(Some("PRIVACY & ZOOM"));
+                h3.add_css_class("quartz-section-title");
+                h3.set_xalign(0.0);
+                vbox.append(&h3);
+
+                let zoom_row = GtkBox::new(Orientation::Horizontal, 4);
+                let z_out = Button::with_label("Zoom -");
+                let z_rst = Button::with_label("100%");
+                let z_in = Button::with_label("Zoom +");
+                for b in [&z_out, &z_rst, &z_in] {
+                    b.add_css_class("quartz-menu-row");
+                    b.set_hexpand(true);
+                    zoom_row.append(b);
+                }
+                vbox.append(&zoom_row);
+
+                // Theme handler
+                let st_t = st.clone();
+                let win_t = win.clone();
+                let pop_t = pop.clone();
+                b_theme.connect_clicked(move |_| {
+                    let prefs_snap = {
+                        let mut s = st_t.borrow_mut();
+                        s.prefs.dark_mode = !s.prefs.dark_mode;
+                        save_prefs(&s.prefs);
+                        s.prefs.clone()
+                    };
+                    apply_theme(&win_t, prefs_snap.dark_mode);
+                    for t in &st_t.borrow().tabs {
+                        if t.is_start_page {
+                            t.webview.load_html(&build_start_page_html(&prefs_snap, t.is_private, ec), Some("about:blank"));
+                        }
+                    }
+                    pop_t.popdown();
+                });
+
+                // Vertical Tabs handler
+                let st_vt = st.clone();
+                let hw_vt = hw.clone();
+                let vw_vt = vw.clone();
+                let hs_vt = hs.clone();
+                let vs_vt = vs.clone();
+                let sb_vt = sb.clone();
+                let pop_vt = pop.clone();
+                b_tabs.connect_clicked(move |_| {
+                    let v = {
+                        let mut s = st_vt.borrow_mut();
+                        s.prefs.vertical_tabs = !s.prefs.vertical_tabs;
+                        save_prefs(&s.prefs);
+                        s.prefs.vertical_tabs
+                    };
+                    if v { sb_vt.add_css_class("quartz-active-toggle"); } else { sb_vt.remove_css_class("quartz-active-toggle"); }
+                    switch_tab_layout(&st_vt, &hw_vt, &vw_vt, &hs_vt, &vs_vt);
+                    pop_vt.popdown();
+                });
+
+                // Bookmarks Bar handler
+                let st_bm = st.clone();
+                let bmr_bm = bmr.clone();
+                let pop_bm = pop.clone();
+                b_bm.connect_clicked(move |_| {
+                    let vis = {
+                        let mut s = st_bm.borrow_mut();
+                        s.prefs.bookmarks_bar = !s.prefs.bookmarks_bar;
+                        save_prefs(&s.prefs);
+                        s.prefs.bookmarks_bar
+                    };
+                    bmr_bm.set_reveal_child(vis);
+                    pop_bm.popdown();
+                });
+
+                // Sleep Timer Cycle handler
+                let st_sl = st.clone();
+                let pop_sl = pop.clone();
+                b_sleep.connect_clicked(move |_| {
+                    {
+                        let mut s = st_sl.borrow_mut();
+                        s.prefs.sleep_secs = match s.prefs.sleep_secs {
+                            30 => 60,
+                            60 => 180,
+                            180 => 0,
+                            _ => 30,
+                        };
+                        save_prefs(&s.prefs);
+                    }
+                    pop_sl.popdown();
+                });
+
+                let stk1 = stk.clone();
+                z_out.connect_clicked(move |_| {
+                    if let Some(wv) = stk1.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
+                        wv.set_zoom_level((wv.zoom_level() - 0.1).max(0.5));
+                    }
+                });
+                let stk2 = stk.clone();
+                z_rst.connect_clicked(move |_| {
+                    if let Some(wv) = stk2.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
+                        wv.set_zoom_level(1.0);
+                    }
+                });
+                let stk3 = stk.clone();
+                z_in.connect_clicked(move |_| {
+                    if let Some(wv) = stk3.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
+                        wv.set_zoom_level((wv.zoom_level() + 0.1).min(2.5));
+                    }
+                });
+
+                pop.set_child(Some(&vbox));
+            });
+        }
+
+        // Command Palette / Tab Switcher (Ctrl+K)
+        {
+            let cpop = cmd_popover.clone();
+            let st = state.clone();
+            let stk = stack.clone();
+            let om = omnibox.clone();
+            let rb = reload_btn.clone();
+            let pb = progress_bar.clone();
+            cpop.connect_show(move |pop| {
+                let vbox = GtkBox::new(Orientation::Vertical, 4);
+                let hdr = Label::new(Some("OPEN TABS & QUICK WORKSPACES"));
+                hdr.add_css_class("quartz-section-title");
+                hdr.set_xalign(0.0);
+                vbox.append(&hdr);
+
+                let tabs_snap = st.borrow().tabs.clone();
+                for t in tabs_snap {
+                    let label = format!("[{}] {}", t.workspace.label(), t.title_text);
+                    let row = Button::with_label(&label);
+                    row.add_css_class("quartz-menu-row");
+                    if let Some(l) = row.child().and_then(|c| c.downcast::<Label>().ok()) { l.set_xalign(0.0); }
+                    let st_r = st.clone();
+                    let stk_r = stk.clone();
+                    let om_r = om.clone();
+                    let rb_r = rb.clone();
+                    let pb_r = pb.clone();
+                    let tid = t.id.clone();
+                    let pop_r = pop.clone();
+                    row.connect_clicked(move |_| {
+                        let mut s = st_r.borrow_mut();
+                        s.active_id = tid.clone();
+                        sync_active_tab_ui(&s, &stk_r, &om_r, &rb_r, &pb_r);
+                        pop_r.popdown();
+                    });
+                    vbox.append(&row);
+                }
+                pop.set_child(Some(&vbox));
+            });
+        }
+
+        // Shield Popover
         {
             let sbox = GtkBox::new(Orientation::Vertical, 6);
-            let title = Label::new(Some("Quartz Privacy Shield"));
+            let title = Label::new(Some("Quartz Privacy Shield & Clean URLs"));
             title.add_css_class("quartz-section-title");
             title.set_xalign(0.0);
-            let status_lbl = Label::new(Some("Cookie banners & common trackers are hidden."));
+            let status_lbl = Label::new(Some("Ads, trackers, cookie banners & UTM params blocked."));
             status_lbl.add_css_class("quartz-muted-label");
             let toggle_btn = Button::with_label("Toggle Shield (Reloads Tab)");
             toggle_btn.add_css_class("quartz-menu-row");
             let st = state.clone();
             let sbtn = shield_btn.clone();
             let stk = stack.clone();
-            let slbl = status_lbl.clone();
             let spop = shield_popover.clone();
             toggle_btn.connect_clicked(move |_| {
-                let enabled = {
+                let prefs_snap = {
                     let mut s = st.borrow_mut();
-                    s.shield_enabled = !s.shield_enabled;
-                    s.shield_enabled
+                    s.prefs.ext_shield = !s.prefs.ext_shield;
+                    save_prefs(&s.prefs);
+                    s.prefs.clone()
                 };
-                if enabled {
-                    sbtn.add_css_class("quartz-shield-active");
-                    slbl.set_text("Cookie banners & common trackers are hidden.");
-                } else {
-                    sbtn.remove_css_class("quartz-shield-active");
-                    slbl.set_text("Shield paused for new tabs.");
+                if prefs_snap.ext_shield { sbtn.add_css_class("quartz-shield-active"); } else { sbtn.remove_css_class("quartz-shield-active"); }
+                for t in &st.borrow().tabs {
+                    if let Some(ucm) = t.webview.user_content_manager() {
+                        apply_extensions_to_manager(&ucm, &prefs_snap);
+                    }
                 }
-                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                    wv.reload();
-                }
+                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) { wv.reload(); }
                 spop.popdown();
             });
             sbox.append(&title);
@@ -1099,7 +1866,7 @@ fn main() {
             shield_popover.set_child(Some(&sbox));
         }
 
-        // Bookmarks Popover Dynamic Refresh
+        // Bookmarks Popover
         {
             let bpop = bookmarks_popover.clone();
             let stk = stack.clone();
@@ -1108,81 +1875,86 @@ fn main() {
             let n_sess = normal_session.clone();
             let p_sess = private_session.clone();
             let ctx = context.clone();
-            let tstrip = tab_strip.clone();
+            let hs = h_tab_strip.clone();
+            let vs = v_tab_strip.clone();
             let rbtn = reload_btn.clone();
             let pbar = progress_bar.clone();
+            let bmb = bm_bar_box.clone();
             bpop.connect_show(move |pop| {
                 let vbox = GtkBox::new(Orientation::Vertical, 4);
                 let add_row = Button::with_label("★  Bookmark Current Page");
                 add_row.add_css_class("quartz-menu-row");
                 let stk_a = stk.clone();
                 let pop_a = pop.clone();
+                let bmb_a = bmb.clone();
+                let st_a = st.clone();
+                let hs_a = hs.clone();
+                let vs_a = vs.clone();
+                let om_a = omni.clone();
+                let rb_a = rbtn.clone();
+                let pb_a = pbar.clone();
+                let ns_a = n_sess.clone();
+                let ps_a = p_sess.clone();
+                let cx_a = ctx.clone();
                 add_row.connect_clicked(move |_| {
                     if let Some(wv) = stk_a.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
                         let u = wv.uri().map(|s| s.to_string()).unwrap_or_default();
                         let t = wv.title().map(|s| s.to_string()).unwrap_or_default();
                         add_bookmark(&t, &u);
+                        rebuild_bookmarks_bar(&bmb_a, &st_a, &stk_a, &hs_a, &vs_a, &om_a, &rb_a, &pb_a, &ns_a, &ps_a, &cx_a);
                     }
                     pop_a.popdown();
                 });
                 vbox.append(&add_row);
                 vbox.append(&Separator::new(Orientation::Horizontal));
 
-                let items = load_bookmarks();
-                if items.is_empty() {
-                    let empty = Label::new(Some("No saved bookmarks yet."));
-                    empty.add_css_class("quartz-muted-label");
-                    vbox.append(&empty);
-                } else {
-                    for (title, url) in items.into_iter().take(12) {
-                        let row_box = GtkBox::new(Orientation::Horizontal, 4);
-                        let open_b = Button::with_label(&title);
-                        open_b.add_css_class("quartz-menu-row");
-                        open_b.set_hexpand(true);
-                        if let Some(l) = open_b.child().and_then(|c| c.downcast::<Label>().ok()) {
-                            l.set_xalign(0.0);
-                            l.set_max_width_chars(28);
-                            l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                        }
-                        let del_b = Button::from_icon_name("user-trash-symbolic");
-                        del_b.add_css_class("quartz-icon-btn");
-
-                        let url_open = url.clone();
-                        let st_o = st.clone();
-                        let stk_o = stk.clone();
-                        let tstrip_o = tstrip.clone();
-                        let omni_o = omni.clone();
-                        let rbtn_o = rbtn.clone();
-                        let pbar_o = pbar.clone();
-                        let ns_o = n_sess.clone();
-                        let ps_o = p_sess.clone();
-                        let ctx_o = ctx.clone();
-                        let pop_o = pop.clone();
-                        open_b.connect_clicked(move |_| {
-                            open_tab(
-                                &st_o, &stk_o, &tstrip_o, &omni_o, &rbtn_o, &pbar_o,
-                                &ns_o, &ps_o, &ctx_o, Some(&url_open), false,
-                            );
-                            pop_o.popdown();
-                        });
-
-                        let url_del = url;
-                        let pop_d = pop.clone();
-                        del_b.connect_clicked(move |_| {
-                            remove_bookmark(&url_del);
-                            pop_d.popdown();
-                        });
-
-                        row_box.append(&open_b);
-                        row_box.append(&del_b);
-                        vbox.append(&row_box);
+                for (title, url) in load_bookmarks().into_iter().take(12) {
+                    let row_box = GtkBox::new(Orientation::Horizontal, 4);
+                    let open_b = Button::with_label(&title);
+                    open_b.add_css_class("quartz-menu-row");
+                    open_b.set_hexpand(true);
+                    if let Some(l) = open_b.child().and_then(|c| c.downcast::<Label>().ok()) {
+                        l.set_xalign(0.0);
+                        l.set_max_width_chars(28);
+                        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
                     }
+                    let del_b = Button::from_icon_name("user-trash-symbolic");
+                    del_b.add_css_class("quartz-icon-btn");
+
+                    let url_open = url.clone();
+                    let st_o = st.clone();
+                    let stk_o = stk.clone();
+                    let hs_o = hs.clone();
+                    let vs_o = vs.clone();
+                    let omni_o = omni.clone();
+                    let rbtn_o = rbtn.clone();
+                    let pbar_o = pbar.clone();
+                    let ns_o = n_sess.clone();
+                    let ps_o = p_sess.clone();
+                    let ctx_o = ctx.clone();
+                    let pop_o = pop.clone();
+                    open_b.connect_clicked(move |_| {
+                        let ws = st_o.borrow().active_workspace.unwrap_or(Workspace::Personal);
+                        open_tab(&st_o, &stk_o, &hs_o, &vs_o, &omni_o, &rbtn_o, &pbar_o, &ns_o, &ps_o, &ctx_o, Some(&url_open), false, ws);
+                        pop_o.popdown();
+                    });
+
+                    let url_del = url;
+                    let pop_d = pop.clone();
+                    del_b.connect_clicked(move |_| {
+                        remove_bookmark(&url_del);
+                        pop_d.popdown();
+                    });
+
+                    row_box.append(&open_b);
+                    row_box.append(&del_b);
+                    vbox.append(&row_box);
                 }
                 pop.set_child(Some(&vbox));
             });
         }
 
-        // Downloads Popover Dynamic Refresh
+        // Downloads Popover
         {
             let dpop = downloads_popover.clone();
             let st = state.clone();
@@ -1199,11 +1971,7 @@ fn main() {
                     vbox.append(&empty);
                 } else {
                     for rec in list.iter().rev().take(8) {
-                        let status = if rec.done {
-                            "Done".to_string()
-                        } else {
-                            format!("{:.0}%", rec.progress * 100.0)
-                        };
+                        let status = if rec.done { "Done".to_string() } else { format!("{:.0}%", rec.progress * 100.0) };
                         let lbl = Label::new(Some(&format!("{}  ·  {}", rec.filename, status)));
                         lbl.set_xalign(0.0);
                         lbl.add_css_class("quartz-muted-label");
@@ -1214,116 +1982,39 @@ fn main() {
             });
         }
 
-        // Main Browser Menu Popover (Theme, Zoom, Find, New Private Tab)
+        // Reader Mode Toggle Button
         {
-            let mbox = GtkBox::new(Orientation::Vertical, 3);
-            let new_priv_row = Button::with_label("New Private Tab   (Ctrl+Shift+P)");
-            let find_row = Button::with_label("Find in Page   (Ctrl+F)");
-            let theme_row = Button::with_label("Toggle Light / Dark Theme");
-            let zoom_row = GtkBox::new(Orientation::Horizontal, 4);
-            let z_out = Button::with_label("A-");
-            let z_rst = Button::with_label("100%");
-            let z_in = Button::with_label("A+");
-
-            for b in [&new_priv_row, &find_row, &theme_row] {
-                b.add_css_class("quartz-menu-row");
-                if let Some(l) = b.child().and_then(|c| c.downcast::<Label>().ok()) {
-                    l.set_xalign(0.0);
-                }
-            }
-            for b in [&z_out, &z_rst, &z_in] {
-                b.add_css_class("quartz-menu-row");
-                b.set_hexpand(true);
-            }
-            zoom_row.append(&z_out);
-            zoom_row.append(&z_rst);
-            zoom_row.append(&z_in);
-
-            mbox.append(&new_priv_row);
-            mbox.append(&find_row);
-            mbox.append(&theme_row);
-            mbox.append(&Separator::new(Orientation::Horizontal));
-            mbox.append(&zoom_row);
-            menu_popover.set_child(Some(&mbox));
-
-            let st_p = state.clone();
-            let stk_p = stack.clone();
-            let ts_p = tab_strip.clone();
-            let om_p = omnibox.clone();
-            let rb_p = reload_btn.clone();
-            let pb_p = progress_bar.clone();
-            let ns_p = normal_session.clone();
-            let ps_p = private_session.clone();
-            let cx_p = context.clone();
-            let mpop_p = menu_popover.clone();
-            new_priv_row.connect_clicked(move |_| {
-                open_tab(&st_p, &stk_p, &ts_p, &om_p, &rb_p, &pb_p, &ns_p, &ps_p, &cx_p, None, true);
-                mpop_p.popdown();
-            });
-
-            let frev = find_revealer.clone();
-            let fentry = find_entry.clone();
-            let mpop_f = menu_popover.clone();
-            find_row.connect_clicked(move |_| {
-                frev.set_reveal_child(true);
-                fentry.grab_focus();
-                mpop_f.popdown();
-            });
-
-            let st_t = state.clone();
-            let win_t = window.clone();
-            let mpop_t = menu_popover.clone();
-            theme_row.connect_clicked(move |_| {
-                let (dark, eng_idx) = {
-                    let mut s = st_t.borrow_mut();
-                    s.dark_mode = !s.dark_mode;
-                    save_dark_pref(s.dark_mode);
-                    (s.dark_mode, s.default_engine_idx)
+            let st = state.clone();
+            let stk = stack.clone();
+            let rdb = reader_btn.clone();
+            reader_btn.connect_clicked(move |_| {
+                let prefs_snap = {
+                    let mut s = st.borrow_mut();
+                    s.prefs.ext_reader = !s.prefs.ext_reader;
+                    save_prefs(&s.prefs);
+                    s.prefs.clone()
                 };
-                apply_theme(&win_t, dark);
-                for t in &st_t.borrow().tabs {
-                    if t.is_start_page {
-                        t.webview.load_html(&build_start_page_html(dark, eng_idx, t.is_private), Some("about:blank"));
+                if prefs_snap.ext_reader { rdb.add_css_class("quartz-active-toggle"); } else { rdb.remove_css_class("quartz-active-toggle"); }
+                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
+                    if let Some(ucm) = wv.user_content_manager() {
+                        apply_extensions_to_manager(&ucm, &prefs_snap);
                     }
-                }
-                mpop_t.popdown();
-            });
-
-            let stk_zo = stack.clone();
-            z_out.connect_clicked(move |_| {
-                if let Some(wv) = stk_zo.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                    wv.set_zoom_level((wv.zoom_level() - 0.1).max(0.5));
-                }
-            });
-            let stk_zr = stack.clone();
-            z_rst.connect_clicked(move |_| {
-                if let Some(wv) = stk_zr.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                    wv.set_zoom_level(1.0);
-                }
-            });
-            let stk_zi = stack.clone();
-            z_in.connect_clicked(move |_| {
-                if let Some(wv) = stk_zi.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                    wv.set_zoom_level((wv.zoom_level() + 0.1).min(2.5));
+                    wv.reload();
                 }
             });
         }
 
-        // Toolbar Actions
+        // Toolbar Nav Buttons
         {
             let stk = stack.clone();
             back_btn.connect_clicked(move |_| {
-                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                    wv.go_back();
-                }
+                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) { wv.go_back(); }
             });
         }
         {
             let stk = stack.clone();
             fwd_btn.connect_clicked(move |_| {
-                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                    wv.go_forward();
-                }
+                if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) { wv.go_forward(); }
             });
         }
         {
@@ -1340,37 +2031,41 @@ fn main() {
             let om = omnibox.clone();
             home_btn.connect_clicked(move |_| {
                 let mut s = st.borrow_mut();
-                let dark = s.dark_mode;
-                let eng = s.default_engine_idx;
+                let prefs_snap = s.prefs.clone();
+                let ec = load_custom_extensions().len();
                 let aid = s.active_id.clone();
                 if let Some(t) = s.tabs.iter_mut().find(|t| t.id == aid) {
                     t.is_start_page = true;
                     t.saved_uri = "quartz://start".to_string();
                     t.title_label.set_text(if t.is_private { "Private Tab" } else { "Start Page" });
-                    t.webview.load_html(&build_start_page_html(dark, eng, t.is_private), Some("about:blank"));
+                    t.webview.load_html(&build_start_page_html(&prefs_snap, t.is_private, ec), Some("about:blank"));
                     om.set_text("");
                     stk.set_visible_child(&t.webview);
                 }
             });
         }
-        {
+
+        for nbtn in [&h_new_tab_btn, &v_new_tab_btn] {
             let st = state.clone();
             let stk = stack.clone();
-            let ts = tab_strip.clone();
+            let hs = h_tab_strip.clone();
+            let vs = v_tab_strip.clone();
             let om = omnibox.clone();
             let rb = reload_btn.clone();
             let pb = progress_bar.clone();
             let ns = normal_session.clone();
             let ps = private_session.clone();
             let cx = context.clone();
-            new_tab_btn.connect_clicked(move |_| {
-                open_tab(&st, &stk, &ts, &om, &rb, &pb, &ns, &ps, &cx, None, false);
+            nbtn.connect_clicked(move |_| {
+                let ws = st.borrow().active_workspace.unwrap_or(Workspace::Personal);
+                open_tab(&st, &stk, &hs, &vs, &om, &rb, &pb, &ns, &ps, &cx, None, false, ws);
             });
         }
         {
             let st = state.clone();
             let stk = stack.clone();
-            let ts = tab_strip.clone();
+            let hs = h_tab_strip.clone();
+            let vs = v_tab_strip.clone();
             let om = omnibox.clone();
             let rb = reload_btn.clone();
             let pb = progress_bar.clone();
@@ -1378,25 +2073,27 @@ fn main() {
             let ps = private_session.clone();
             let cx = context.clone();
             private_btn.connect_clicked(move |_| {
-                open_tab(&st, &stk, &ts, &om, &rb, &pb, &ns, &ps, &cx, None, true);
+                let ws = st.borrow().active_workspace.unwrap_or(Workspace::Personal);
+                open_tab(&st, &stk, &hs, &vs, &om, &rb, &pb, &ns, &ps, &cx, None, true, ws);
             });
         }
 
-        // Omnibox Enter Navigation
+        // Omnibox Navigation
         {
             let st = state.clone();
             let stk = stack.clone();
             omnibox.connect_activate(move |entry| {
-                let (eng_idx, dark, aid) = {
+                let (prefs_snap, aid) = {
                     let s = st.borrow();
-                    (s.default_engine_idx, s.dark_mode, s.active_id.clone())
+                    (s.prefs.clone(), s.active_id.clone())
                 };
-                let target = resolve_query(entry.text().as_str(), eng_idx);
+                let target = resolve_query(entry.text().as_str(), &prefs_snap);
                 if target == "quartz://start" {
+                    let ec = load_custom_extensions().len();
                     let mut s = st.borrow_mut();
                     if let Some(t) = s.tabs.iter_mut().find(|t| t.id == aid) {
                         t.is_start_page = true;
-                        t.webview.load_html(&build_start_page_html(dark, eng_idx, t.is_private), Some("about:blank"));
+                        t.webview.load_html(&build_start_page_html(&prefs_snap, t.is_private, ec), Some("about:blank"));
                     }
                 } else if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
                     wv.load_uri(&target);
@@ -1404,21 +2101,15 @@ fn main() {
             });
         }
 
-        // Find Bar Wiring
+        // Find Bar
         {
             let stk = stack.clone();
             find_entry.connect_changed(move |e| {
                 if let Some(wv) = stk.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
                     if let Some(fc) = wv.find_controller() {
                         let txt = e.text();
-                        if txt.is_empty() {
-                            fc.search_finish();
-                        } else {
-                            fc.search(
-                                txt.as_str(),
-                                (FindOptions::CASE_INSENSITIVE | FindOptions::WRAP_AROUND).bits(),
-                                512,
-                            );
+                        if txt.is_empty() { fc.search_finish(); } else {
+                            fc.search(txt.as_str(), (FindOptions::CASE_INSENSITIVE | FindOptions::WRAP_AROUND).bits(), 512);
                         }
                     }
                 }
@@ -1445,12 +2136,13 @@ fn main() {
             });
         }
 
-        // Keyboard Shortcuts
+        // Full Keyboard Shortcuts (Ctrl+T, Ctrl+Shift+P, Ctrl+W, Ctrl+L, Ctrl+K, Ctrl+Shift+B, Ctrl+, Ctrl+F, F11, Zoom)
         {
             let key_ctrl = EventControllerKey::new();
             let st_k = state.clone();
             let stk_k = stack.clone();
-            let ts_k = tab_strip.clone();
+            let hs_k = h_tab_strip.clone();
+            let vs_k = v_tab_strip.clone();
             let om_k = omnibox.clone();
             let rb_k = reload_btn.clone();
             let pb_k = progress_bar.clone();
@@ -1460,6 +2152,8 @@ fn main() {
             let frev_k = find_revealer.clone();
             let fentry_k = find_entry.clone();
             let win_k = window.clone();
+            let bmr_k = bm_revealer.clone();
+            let cbtn_k = cmd_btn.clone();
 
             key_ctrl.connect_key_pressed(move |_, key, _, mods| {
                 let ctrl = mods.contains(gtk::gdk::ModifierType::CONTROL_MASK);
@@ -1470,26 +2164,37 @@ fn main() {
                     return gtk::glib::Propagation::Stop;
                 }
                 if key == gtk::gdk::Key::F5 {
-                    if let Some(wv) = stk_k.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                        wv.reload();
-                    }
+                    if let Some(wv) = stk_k.visible_child().and_then(|w| w.downcast::<WebView>().ok()) { wv.reload(); }
                     return gtk::glib::Propagation::Stop;
                 }
                 if key == gtk::gdk::Key::Escape && frev_k.reveals_child() {
                     frev_k.set_reveal_child(false);
-                    if let Some(wv) = stk_k.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                        if let Some(fc) = wv.find_controller() { fc.search_finish(); }
-                    }
                     return gtk::glib::Propagation::Stop;
                 }
                 if ctrl {
                     match key {
                         gtk::gdk::Key::t | gtk::gdk::Key::T => {
-                            open_tab(&st_k, &stk_k, &ts_k, &om_k, &rb_k, &pb_k, &ns_k, &ps_k, &cx_k, None, false);
+                            let ws = st_k.borrow().active_workspace.unwrap_or(Workspace::Personal);
+                            open_tab(&st_k, &stk_k, &hs_k, &vs_k, &om_k, &rb_k, &pb_k, &ns_k, &ps_k, &cx_k, None, false, ws);
                             return gtk::glib::Propagation::Stop;
                         }
                         gtk::gdk::Key::p | gtk::gdk::Key::P if shift => {
-                            open_tab(&st_k, &stk_k, &ts_k, &om_k, &rb_k, &pb_k, &ns_k, &ps_k, &cx_k, None, true);
+                            let ws = st_k.borrow().active_workspace.unwrap_or(Workspace::Personal);
+                            open_tab(&st_k, &stk_k, &hs_k, &vs_k, &om_k, &rb_k, &pb_k, &ns_k, &ps_k, &cx_k, None, true, ws);
+                            return gtk::glib::Propagation::Stop;
+                        }
+                        gtk::gdk::Key::b | gtk::gdk::Key::B if shift => {
+                            let vis = {
+                                let mut s = st_k.borrow_mut();
+                                s.prefs.bookmarks_bar = !s.prefs.bookmarks_bar;
+                                save_prefs(&s.prefs);
+                                s.prefs.bookmarks_bar
+                            };
+                            bmr_k.set_reveal_child(vis);
+                            return gtk::glib::Propagation::Stop;
+                        }
+                        gtk::gdk::Key::k | gtk::gdk::Key::K => {
+                            cbtn_k.popup();
                             return gtk::glib::Propagation::Stop;
                         }
                         gtk::gdk::Key::w | gtk::gdk::Key::W => {
@@ -1498,7 +2203,11 @@ fn main() {
                             if s.tabs.len() > 1 {
                                 if let Some(pos) = s.tabs.iter().position(|t| t.id == aid) {
                                     let removed = s.tabs.remove(pos);
-                                    ts_k.remove(&removed.pill_box);
+                                    if removed.pill_box.parent().as_ref() == Some(hs_k.upcast_ref()) {
+                                        hs_k.remove(&removed.pill_box);
+                                    } else if removed.pill_box.parent().as_ref() == Some(vs_k.upcast_ref()) {
+                                        vs_k.remove(&removed.pill_box);
+                                    }
                                     stk_k.remove(&removed.webview);
                                     let next_idx = pos.min(s.tabs.len() - 1);
                                     s.active_id = s.tabs[next_idx].id.clone();
@@ -1513,9 +2222,7 @@ fn main() {
                             return gtk::glib::Propagation::Stop;
                         }
                         gtk::gdk::Key::r | gtk::gdk::Key::R => {
-                            if let Some(wv) = stk_k.visible_child().and_then(|w| w.downcast::<WebView>().ok()) {
-                                wv.reload();
-                            }
+                            if let Some(wv) = stk_k.visible_child().and_then(|w| w.downcast::<WebView>().ok()) { wv.reload(); }
                             return gtk::glib::Propagation::Stop;
                         }
                         gtk::gdk::Key::f | gtk::gdk::Key::F => {
@@ -1549,14 +2256,18 @@ fn main() {
             window.add_controller(key_ctrl);
         }
 
-        // Idle Background Tab Hibernation (RAM Optimization)
+        // Idle Background Tab Hibernation (Respects Pinned Tabs & User Sleep Timer)
         let st_idle = state.clone();
         gtk::glib::timeout_add_local(Duration::from_secs(10), move || {
             let now = Instant::now();
             let mut s = st_idle.borrow_mut();
+            let sleep_secs = s.prefs.sleep_secs;
+            if sleep_secs == 0 {
+                return gtk::glib::ControlFlow::Continue;
+            }
             let active_id = s.active_id.clone();
             for t in &mut s.tabs {
-                if t.id != active_id && !t.frozen && now.duration_since(t.last_active).as_secs() >= IDLE_SLEEP_SECS {
+                if t.id != active_id && !t.pinned && !t.frozen && now.duration_since(t.last_active).as_secs() >= sleep_secs {
                     if !t.is_start_page {
                         if let Some(u) = t.webview.uri() {
                             if u != "about:blank" {
@@ -1579,21 +2290,21 @@ fn main() {
 EOF
 
   cat << 'EOF' > "$target_dir/src/style.css"
-/* Quartz Browser v0.4.0 — Flagship Apple-Inspired GTK4 & WebKitGTK Theme */
+/* Quartz Browser v1.0.0 — Apple Sequoia × Modern SaaS GTK4 Theme */
 
 window.quartz-window.quartz-light {
-  background-color: #f4f5f7;
+  background-color: #f3f5f8;
   color: #1d1d1f;
 }
 
 window.quartz-window.quartz-dark {
-  background-color: #0b0e14;
+  background-color: #090c12;
   color: #f5f5f7;
 }
 
 /* Unified Frosted HeaderBar */
 window.quartz-light headerbar.quartz-header {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 249, 251, 0.94));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(247, 249, 252, 0.96));
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow: none;
   min-height: 54px;
@@ -1601,20 +2312,19 @@ window.quartz-light headerbar.quartz-header {
 }
 
 window.quartz-dark headerbar.quartz-header {
-  background: linear-gradient(180deg, rgba(22, 26, 35, 0.98), rgba(16, 19, 27, 0.96));
+  background: linear-gradient(180deg, rgba(20, 24, 34, 0.98), rgba(14, 18, 26, 0.96));
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow: none;
   min-height: 54px;
   padding: 6px 12px;
 }
 
-/* Navigation & Toolbar Icon Buttons */
 button.quartz-icon-btn,
 menubutton.quartz-icon-btn > button {
   border-radius: 10px;
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0 8px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 7px;
   background: transparent;
   border: 1px solid transparent;
   box-shadow: none;
@@ -1628,14 +2338,16 @@ window.quartz-light menubutton.quartz-icon-btn > button:hover {
 
 window.quartz-dark button.quartz-icon-btn:hover,
 window.quartz-dark menubutton.quartz-icon-btn > button:hover {
-  background-color: rgba(255, 255, 255, 0.085);
+  background-color: rgba(255, 255, 255, 0.09);
 }
 
-button.quartz-icon-btn:disabled {
-  opacity: 0.35;
+.quartz-active-toggle,
+menubutton.quartz-active-toggle > button {
+  background-color: rgba(10, 132, 255, 0.14);
+  color: #0a84ff;
 }
 
-/* Apple Capsule Smart Omnibox */
+/* Smart Apple Omnibox */
 .quartz-omnibox-shell {
   border-radius: 999px;
   min-height: 38px;
@@ -1644,25 +2356,25 @@ button.quartz-icon-btn:disabled {
 }
 
 window.quartz-light .quartz-omnibox-shell {
-  background-color: #eaedf2;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background-color: #e9edf3;
+  border: 1px solid rgba(0, 0, 0, 0.055);
 }
 
 window.quartz-light .quartz-omnibox-shell:focus-within {
   background-color: #ffffff;
   border-color: #0a84ff;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.16);
 }
 
 window.quartz-dark .quartz-omnibox-shell {
-  background-color: #1c212d;
+  background-color: #191e2a;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 window.quartz-dark .quartz-omnibox-shell:focus-within {
-  background-color: #12161f;
+  background-color: #10141e;
   border-color: #0a84ff;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25), 0 6px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
 }
 
 entry.quartz-omnibox-input {
@@ -1678,7 +2390,6 @@ entry.quartz-omnibox-input:focus {
   outline: none;
 }
 
-/* Search Engine Chip Inside Omnibox */
 menubutton.quartz-engine-chip > button {
   border-radius: 999px;
   min-height: 26px;
@@ -1690,7 +2401,7 @@ menubutton.quartz-engine-chip > button {
 }
 
 window.quartz-light menubutton.quartz-engine-chip > button {
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.95);
   color: #0071e3;
 }
 
@@ -1699,34 +2410,52 @@ window.quartz-dark menubutton.quartz-engine-chip > button {
   color: #60a5fa;
 }
 
-menubutton.quartz-shield-chip > button {
+menubutton.quartz-shield-chip > button,
+button.quartz-mini-pill {
   border-radius: 999px;
   min-height: 26px;
-  min-width: 28px;
+  min-width: 26px;
   padding: 0 7px;
   background: transparent;
   border: none;
   box-shadow: none;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .quartz-shield-active {
   color: #30d158;
 }
 
-/* Floating Apple Pill Tab Bar */
+/* Horizontal Capsule Tab Bar & Vertical Arc-Style Sidebar */
 .quartz-tabbar-wrap {
   padding: 6px 12px;
   min-height: 42px;
 }
 
 window.quartz-light .quartz-tabbar-wrap {
-  background-color: #f4f5f7;
+  background-color: #f3f5f8;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 window.quartz-dark .quartz-tabbar-wrap {
-  background-color: #0f131b;
+  background-color: #0d1119;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.quartz-sidebar {
+  min-width: 235px;
+  padding: 10px;
+}
+
+window.quartz-light .quartz-sidebar {
+  background-color: #f1f3f7;
+  border-right: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+window.quartz-dark .quartz-sidebar {
+  background-color: #0d1119;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .quartz-tab-pill {
@@ -1752,7 +2481,7 @@ window.quartz-light .quartz-tab-pill.quartz-tab-active {
 }
 
 window.quartz-dark .quartz-tab-pill {
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: rgba(255, 255, 255, 0.04);
   color: #9ca3af;
 }
 
@@ -1761,13 +2490,17 @@ window.quartz-dark .quartz-tab-pill:hover {
 }
 
 window.quartz-dark .quartz-tab-pill.quartz-tab-active {
-  background-color: #232938;
+  background-color: #212838;
   color: #f5f5f7;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .quartz-tab-pill.quartz-tab-private.quartz-tab-active {
-  box-shadow: 0 0 0 1.5px rgba(175, 82, 222, 0.55);
+  box-shadow: 0 0 0 1.5px rgba(191, 90, 242, 0.6);
+}
+
+.quartz-tab-pill.quartz-tab-pinned {
+  border-left: 2px solid #0a84ff;
 }
 
 button.quartz-tab-select {
@@ -1796,13 +2529,67 @@ button.quartz-tab-close:hover {
   background-color: rgba(128, 128, 128, 0.22);
 }
 
+/* Bookmarks Bar */
+.quartz-bookmarks-bar {
+  padding: 4px 12px;
+  min-height: 32px;
+}
+
+window.quartz-light .quartz-bookmarks-bar {
+  background-color: #f9fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+window.quartz-dark .quartz-bookmarks-bar {
+  background-color: #111621;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+button.quartz-bm-chip {
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  box-shadow: none;
+}
+
+window.quartz-light button.quartz-bm-chip:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+window.quartz-dark button.quartz-bm-chip:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Group Badge */
+.quartz-group-chip {
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+  box-shadow: none;
+}
+
+.quartz-group-active {
+  background-color: #0a84ff;
+  color: #ffffff;
+}
+
 .quartz-private-dot {
   color: #bf5af2;
   font-weight: 700;
   font-size: 11px;
 }
 
-/* Ultra-Slim Loading Progress Bar */
+.quartz-pin-dot {
+  color: #0a84ff;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Slim Progress Bar */
 progressbar.quartz-progress {
   min-height: 2px;
   margin: 0;
@@ -1822,7 +2609,7 @@ progressbar.quartz-progress progress {
   border-radius: 0;
 }
 
-/* Slide-Down In-Page Find Bar */
+/* Find Bar */
 .quartz-findbar {
   padding: 8px 16px;
 }
@@ -1844,22 +2631,22 @@ entry.quartz-find-entry {
   font-size: 12.5px;
 }
 
-/* Clean Popovers & Menu Rows */
+/* Popovers & Menu Rows */
 popover.quartz-popover > contents {
   border-radius: 16px;
-  padding: 8px;
+  padding: 10px;
 }
 
 window.quartz-light popover.quartz-popover > contents {
   background-color: #ffffff;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.14);
 }
 
 window.quartz-dark popover.quartz-popover > contents {
-  background-color: #181c26;
+  background-color: #161b26;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
 }
 
 button.quartz-menu-row {
@@ -1867,8 +2654,8 @@ button.quartz-menu-row {
   border: none;
   box-shadow: none;
   border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 13px;
+  padding: 7px 11px;
+  font-size: 12.5px;
 }
 
 window.quartz-light button.quartz-menu-row:hover {
@@ -1880,16 +2667,16 @@ window.quartz-dark button.quartz-menu-row:hover {
 }
 
 .quartz-section-title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  opacity: 0.6;
-  padding: 4px 10px;
+  opacity: 0.55;
+  padding: 5px 10px 3px 10px;
 }
 
 .quartz-muted-label {
   font-size: 12px;
-  opacity: 0.65;
-  padding: 8px 10px;
+  opacity: 0.7;
+  padding: 6px 10px;
 }
 EOF
 
@@ -1932,7 +2719,7 @@ EOF
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.4.0}"
+VERSION="${1:-1.0.0}"
 ARCH="amd64"
 PKG_NAME="quartz-browser"
 BUILD_ROOT="dist/deb/${PKG_NAME}_${VERSION}_${ARCH}"
@@ -1972,7 +2759,7 @@ EOF
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.4.0}"
+VERSION="${1:-1.0.0}"
 echo "[rpm] Building binary..."
 cargo build --release
 
@@ -2096,7 +2883,7 @@ install_from_source_or_package() {
 
   if ! git clone --depth 1 "$REPO_URL.git" "$TMP_DIR/quartz" 2>/dev/null; then
     if declare -F write_embedded_source >/dev/null 2>&1; then
-      echo "[2/3] GitHub repo not reachable — using embedded Quartz v0.4.0 source..."
+      echo "[2/3] GitHub repo not reachable — using embedded Quartz v1.0.0 source..."
       write_embedded_source "$TMP_DIR/quartz"
     else
       echo "Error: Could not clone $REPO_URL.git. Push the repo kit to GitHub or use the direct installer from the website."
@@ -2104,7 +2891,7 @@ install_from_source_or_package() {
     fi
   elif [ ! -f "$TMP_DIR/quartz/packaging/build-deb.sh" ] || [ ! -f "$TMP_DIR/quartz/Cargo.toml" ]; then
     if declare -F write_embedded_source >/dev/null 2>&1; then
-      echo "[2/3] Native build scripts not in repo yet — injecting embedded Quartz v0.4.0 source..."
+      echo "[2/3] Native build scripts not in repo yet — injecting embedded Quartz v1.0.0 source..."
       write_embedded_source "$TMP_DIR/quartz"
     else
       echo "Error: packaging/build-deb.sh not found in $REPO_URL."
