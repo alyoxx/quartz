@@ -16,6 +16,7 @@ mkdir -p "$BUILD_ROOT/usr/share/applications"
 mkdir -p "$BUILD_ROOT/usr/share/icons/hicolor/scalable/apps"
 
 install -m 755 "target/release/quartz-browser" "$BUILD_ROOT/usr/local/bin/quartz-browser"
+ln -sf quartz-browser "$BUILD_ROOT/usr/local/bin/qb"
 install -m 644 "packaging/quartz-browser.desktop" "$BUILD_ROOT/usr/share/applications/quartz-browser.desktop"
 install -m 644 "packaging/quartz-browser.svg" "$BUILD_ROOT/usr/share/icons/hicolor/scalable/apps/quartz-browser.svg"
 

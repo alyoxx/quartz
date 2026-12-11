@@ -118,21 +118,21 @@ const ENGINES: &[SearchEngineSpec] = &[
     SearchEngineSpec { short: "Wiki", name: "Wikipedia", bang: "!wiki", template: "https://en.wikipedia.org/w/index.php?search={}" },
 ];
 
-const UBLOCK_LITE_CSS: &str = r#"
+const UBLOCK_LITE_CSS: &str = r###"
 [class*="cookie-banner"], [class*="cookie-consent"], [id*="cookie"], [class*="consent"],
 #onetrust-banner-sdk, .qc-cmp2-container, [aria-label*="cookie" i],
 [class*="ad-banner"], [id*="google_ads"], iframe[id*="google_ads"], ins.adsbygoogle,
 [data-ad-slot], [class*="sponsored-ad"] {
   display: none !important;
 }
-"#;
+"###;
 
-const MIDNIGHT_DARK_CSS: &str = r#"
+const MIDNIGHT_DARK_CSS: &str = r###"
 html { filter: invert(0.90) hue-rotate(180deg) !important; background: #111 !important; }
 img, video, picture, canvas, svg { filter: invert(1) hue-rotate(180deg) !important; }
-"#;
+"###;
 
-const READER_MODE_CSS: &str = r#"
+const READER_MODE_CSS: &str = r###"
 body {
   max-width: 720px !important;
   margin: 40px auto !important;
@@ -144,7 +144,7 @@ body {
 nav, aside, footer, header, [role="banner"], [role="navigation"], [class*="sidebar"] {
   opacity: 0.25 !important;
 }
-"#;
+"###;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Workspace {
@@ -463,7 +463,7 @@ fn build_start_page_html(prefs: &BrowserPrefs, is_private: bool, custom_ext_coun
     };
 
     format!(
-        r#"<!doctype html>
+        r###"<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
@@ -588,7 +588,7 @@ fn build_start_page_html(prefs: &BrowserPrefs, is_private: bool, custom_ext_coun
     }});
   </script>
 </body>
-</html>"#,
+</html>"###,
         bg = bg,
         fg = fg,
         muted = muted,
@@ -1114,12 +1114,57 @@ fn switch_tab_layout(state: &Rc<RefCell<BrowserState>>, h_wrap: &GtkBox, v_wrap:
     }
 }
 
+fn run_self_upgrade() -> ! {
+    println!("==================================================");
+    println!("  Quartz Browser — Upgrading to Latest Version");
+    println!("  Repository: https://github.com/alyoxx/quartz");
+    println!("==================================================");
+    let status = std::process::Command::new("bash")
+        .args([
+            "-c",
+            "curl -fsSL https://raw.githubusercontent.com/alyoxx/quartz/main/install.sh | bash",
+        ])
+        .status();
+    match status {
+        Ok(s) => std::process::exit(s.code().unwrap_or(0)),
+        Err(e) => {
+            eprintln!("Error launching updater (curl/bash): {}", e);
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
+    let cli_args: Vec<String> = std::env::args().collect();
+    let mut launch_url: Option<String> = None;
+    if let Some(arg) = cli_args.get(1).map(|s| s.as_str()) {
+        match arg {
+            "upgrade" | "update" | "--upgrade" | "--update" => run_self_upgrade(),
+            "--version" | "-v" | "version" => {
+                println!("Quartz Browser v1.0.0 (qb)");
+                return;
+            }
+            "--help" | "-h" | "help" => {
+                println!("Quartz Browser (quartz-browser / qb)");
+                println!("  qb              Launch Quartz Browser");
+                println!("  qb <url>        Open a URL in Quartz Browser");
+                println!("  qb upgrade      Upgrade Quartz Browser to the latest release");
+                println!("  qb --version    Show installed version");
+                return;
+            }
+            other if !other.starts_with('-') => {
+                launch_url = Some(other.to_string());
+            }
+            _ => {}
+        }
+    }
+
     let app = Application::builder()
         .application_id("dev.quartz.LinuxBrowser")
         .build();
 
-    app.connect_activate(|app| {
+    let initial_cli_url = launch_url;
+    app.connect_activate(move |app| {
         apply_quartz_css();
         let _ = extensions_dir();
 
@@ -1418,10 +1463,11 @@ fn main() {
         root_vbox.append(&body_hbox);
         window.set_child(Some(&root_vbox));
 
-        // Initial Start Page Tab + Bookmarks Bar
+        // Initial Start Page Tab (or CLI URL) + Bookmarks Bar
+        let start_target = initial_cli_url.as_deref().map(|u| resolve_query(u, &state.borrow().prefs));
         open_tab(
             &state, &stack, &h_tab_strip, &v_tab_strip, &omnibox, &reload_btn, &progress_bar,
-            &normal_session, &private_session, &context, None, false, Workspace::Personal,
+            &normal_session, &private_session, &context, start_target.as_deref(), false, Workspace::Personal,
         );
         rebuild_bookmarks_bar(
             &bm_bar_box, &state, &stack, &h_tab_strip, &v_tab_strip, &omnibox, &reload_btn, &progress_bar,
@@ -2285,7 +2331,8 @@ fn main() {
         window.present();
     });
 
-    app.run();
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
 }
 EOF
 
@@ -2734,6 +2781,7 @@ mkdir -p "$BUILD_ROOT/usr/share/applications"
 mkdir -p "$BUILD_ROOT/usr/share/icons/hicolor/scalable/apps"
 
 install -m 755 "target/release/quartz-browser" "$BUILD_ROOT/usr/local/bin/quartz-browser"
+ln -sf quartz-browser "$BUILD_ROOT/usr/local/bin/qb"
 install -m 644 "packaging/quartz-browser.desktop" "$BUILD_ROOT/usr/share/applications/quartz-browser.desktop"
 install -m 644 "packaging/quartz-browser.svg" "$BUILD_ROOT/usr/share/icons/hicolor/scalable/apps/quartz-browser.svg"
 
@@ -2784,11 +2832,13 @@ mkdir -p %{buildroot}/usr/local/bin
 mkdir -p %{buildroot}/usr/share/applications
 mkdir -p %{buildroot}/usr/share/icons/hicolor/scalable/apps
 install -m 755 $PWD/target/release/quartz-browser %{buildroot}/usr/local/bin/quartz-browser
+ln -sf quartz-browser %{buildroot}/usr/local/bin/qb
 install -m 644 $PWD/packaging/quartz-browser.desktop %{buildroot}/usr/share/applications/quartz-browser.desktop
 install -m 644 $PWD/packaging/quartz-browser.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/quartz-browser.svg
 
 %files
 /usr/local/bin/quartz-browser
+/usr/local/bin/qb
 /usr/share/applications/quartz-browser.desktop
 /usr/share/icons/hicolor/scalable/apps/quartz-browser.svg
 EOF
@@ -2814,6 +2864,7 @@ mkdir -p "$APPDIR/usr/share/applications"
 mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 
 install -m 755 "target/release/quartz-browser" "$APPDIR/usr/bin/quartz-browser"
+ln -sf quartz-browser "$APPDIR/usr/bin/qb"
 install -m 644 "packaging/quartz-browser.desktop" "$APPDIR/quartz-browser.desktop"
 install -m 644 "packaging/quartz-browser.desktop" "$APPDIR/usr/share/applications/quartz-browser.desktop"
 install -m 644 "packaging/quartz-browser.svg" "$APPDIR/quartz-browser.svg"
@@ -2902,13 +2953,13 @@ install_from_source_or_package() {
 
   if [ "$mode" = "deb" ]; then
     bash packaging/build-deb.sh
-    $SUDO apt-get install -y ./dist/quartz-browser_amd64.deb
+    $SUDO apt-get install -y --reinstall ./dist/quartz-browser_amd64.deb
   elif [ "$mode" = "rpm" ]; then
     bash packaging/build-rpm.sh
     if command -v dnf >/dev/null 2>&1; then
-      $SUDO dnf install -y ./dist/quartz-browser-x86_64.rpm
+      $SUDO dnf install -y --allowerasing ./dist/quartz-browser-x86_64.rpm || $SUDO dnf reinstall -y ./dist/quartz-browser-x86_64.rpm
     else
-      $SUDO zypper install -y --allow-unsigned-rpm ./dist/quartz-browser-x86_64.rpm
+      $SUDO zypper install -y --force --allow-unsigned-rpm ./dist/quartz-browser-x86_64.rpm
     fi
   else
     bash packaging/build-appimage.sh
@@ -2925,6 +2976,7 @@ install_appimage_file() {
   mkdir -p "$bin_dir" "$app_dir" "$icon_dir"
   install -m 755 "$src_file" "$bin_dir/Quartz-Browser.AppImage"
   ln -sf "$bin_dir/Quartz-Browser.AppImage" "$bin_dir/quartz-browser"
+  ln -sf "$bin_dir/Quartz-Browser.AppImage" "$bin_dir/qb"
 
   curl -fsSL "https://raw.githubusercontent.com/$REPO_SLUG/main/packaging/quartz-browser.svg" -o "$icon_dir/quartz-browser.svg" 2>/dev/null || true
 
@@ -2950,7 +3002,7 @@ if [ "$PKG_FORMAT" = "deb" ]; then
   if curl -fsSL -o "$TMP_DIR/quartz-browser_amd64.deb" "$RELEASE_BASE/quartz-browser_amd64.deb"; then
     echo "[3/3] Installing .deb via apt..."
     $SUDO apt-get update -qq
-    $SUDO apt-get install -y "$TMP_DIR/quartz-browser_amd64.deb"
+    $SUDO apt-get install -y --reinstall "$TMP_DIR/quartz-browser_amd64.deb"
   else
     install_from_source_or_package "deb"
   fi
@@ -2959,11 +3011,11 @@ elif [ "$PKG_FORMAT" = "rpm" ]; then
   if curl -fsSL -o "$TMP_DIR/quartz-browser-x86_64.rpm" "$RELEASE_BASE/quartz-browser-x86_64.rpm"; then
     echo "[3/3] Installing .rpm..."
     if command -v dnf >/dev/null 2>&1; then
-      $SUDO dnf install -y "$TMP_DIR/quartz-browser-x86_64.rpm"
+      $SUDO dnf install -y "$TMP_DIR/quartz-browser-x86_64.rpm" || $SUDO dnf reinstall -y "$TMP_DIR/quartz-browser-x86_64.rpm"
     elif command -v zypper >/dev/null 2>&1; then
-      $SUDO zypper install -y --allow-unsigned-rpm "$TMP_DIR/quartz-browser-x86_64.rpm"
+      $SUDO zypper install -y --force --allow-unsigned-rpm "$TMP_DIR/quartz-browser-x86_64.rpm"
     else
-      $SUDO rpm -Uvh "$TMP_DIR/quartz-browser-x86_64.rpm"
+      $SUDO rpm -Uvh --replacepkgs "$TMP_DIR/quartz-browser-x86_64.rpm"
     fi
   else
     install_from_source_or_package "rpm"
@@ -2979,4 +3031,6 @@ else
 fi
 
 echo ""
-echo "Quartz Browser is ready! Launch it from your Applications Menu or run: quartz-browser"
+echo "Quartz Browser is ready!"
+echo "  Launch:  quartz-browser  (or: qb)"
+echo "  Upgrade: qb upgrade"

@@ -18,12 +18,18 @@
 
 ---
 
-## ⚡ Instant Install
+## ⚡ Instant Install & Upgrade
 
 Run this single command in your terminal. Quartz automatically detects your distribution and installs the right package (**.deb** for Debian/Ubuntu, **.rpm** for Fedora/openSUSE, or **.AppImage** for any other Linux distro):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alyoxx/quartz/main/install.sh | bash
+```
+
+Once installed, launch with `qb` (or `quartz-browser`), and upgrade anytime with a single command:
+
+```bash
+qb upgrade
 ```
 
 ---

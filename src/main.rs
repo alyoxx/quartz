@@ -42,21 +42,21 @@ const ENGINES: &[SearchEngineSpec] = &[
     SearchEngineSpec { short: "Wiki", name: "Wikipedia", bang: "!wiki", template: "https://en.wikipedia.org/w/index.php?search={}" },
 ];
 
-const UBLOCK_LITE_CSS: &str = r#"
+const UBLOCK_LITE_CSS: &str = r###"
 [class*="cookie-banner"], [class*="cookie-consent"], [id*="cookie"], [class*="consent"],
 #onetrust-banner-sdk, .qc-cmp2-container, [aria-label*="cookie" i],
 [class*="ad-banner"], [id*="google_ads"], iframe[id*="google_ads"], ins.adsbygoogle,
 [data-ad-slot], [class*="sponsored-ad"] {
   display: none !important;
 }
-"#;
+"###;
 
-const MIDNIGHT_DARK_CSS: &str = r#"
+const MIDNIGHT_DARK_CSS: &str = r###"
 html { filter: invert(0.90) hue-rotate(180deg) !important; background: #111 !important; }
 img, video, picture, canvas, svg { filter: invert(1) hue-rotate(180deg) !important; }
-"#;
+"###;
 
-const READER_MODE_CSS: &str = r#"
+const READER_MODE_CSS: &str = r###"
 body {
   max-width: 720px !important;
   margin: 40px auto !important;
@@ -68,7 +68,7 @@ body {
 nav, aside, footer, header, [role="banner"], [role="navigation"], [class*="sidebar"] {
   opacity: 0.25 !important;
 }
-"#;
+"###;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Workspace {
@@ -387,7 +387,7 @@ fn build_start_page_html(prefs: &BrowserPrefs, is_private: bool, custom_ext_coun
     };
 
     format!(
-        r#"<!doctype html>
+        r###"<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
@@ -512,7 +512,7 @@ fn build_start_page_html(prefs: &BrowserPrefs, is_private: bool, custom_ext_coun
     }});
   </script>
 </body>
-</html>"#,
+</html>"###,
         bg = bg,
         fg = fg,
         muted = muted,
@@ -1038,12 +1038,57 @@ fn switch_tab_layout(state: &Rc<RefCell<BrowserState>>, h_wrap: &GtkBox, v_wrap:
     }
 }
 
+fn run_self_upgrade() -> ! {
+    println!("==================================================");
+    println!("  Quartz Browser — Upgrading to Latest Version");
+    println!("  Repository: https://github.com/alyoxx/quartz");
+    println!("==================================================");
+    let status = std::process::Command::new("bash")
+        .args([
+            "-c",
+            "curl -fsSL https://raw.githubusercontent.com/alyoxx/quartz/main/install.sh | bash",
+        ])
+        .status();
+    match status {
+        Ok(s) => std::process::exit(s.code().unwrap_or(0)),
+        Err(e) => {
+            eprintln!("Error launching updater (curl/bash): {}", e);
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
+    let cli_args: Vec<String> = std::env::args().collect();
+    let mut launch_url: Option<String> = None;
+    if let Some(arg) = cli_args.get(1).map(|s| s.as_str()) {
+        match arg {
+            "upgrade" | "update" | "--upgrade" | "--update" => run_self_upgrade(),
+            "--version" | "-v" | "version" => {
+                println!("Quartz Browser v1.0.0 (qb)");
+                return;
+            }
+            "--help" | "-h" | "help" => {
+                println!("Quartz Browser (quartz-browser / qb)");
+                println!("  qb              Launch Quartz Browser");
+                println!("  qb <url>        Open a URL in Quartz Browser");
+                println!("  qb upgrade      Upgrade Quartz Browser to the latest release");
+                println!("  qb --version    Show installed version");
+                return;
+            }
+            other if !other.starts_with('-') => {
+                launch_url = Some(other.to_string());
+            }
+            _ => {}
+        }
+    }
+
     let app = Application::builder()
         .application_id("dev.quartz.LinuxBrowser")
         .build();
 
-    app.connect_activate(|app| {
+    let initial_cli_url = launch_url;
+    app.connect_activate(move |app| {
         apply_quartz_css();
         let _ = extensions_dir();
 
@@ -1342,10 +1387,11 @@ fn main() {
         root_vbox.append(&body_hbox);
         window.set_child(Some(&root_vbox));
 
-        // Initial Start Page Tab + Bookmarks Bar
+        // Initial Start Page Tab (or CLI URL) + Bookmarks Bar
+        let start_target = initial_cli_url.as_deref().map(|u| resolve_query(u, &state.borrow().prefs));
         open_tab(
             &state, &stack, &h_tab_strip, &v_tab_strip, &omnibox, &reload_btn, &progress_bar,
-            &normal_session, &private_session, &context, None, false, Workspace::Personal,
+            &normal_session, &private_session, &context, start_target.as_deref(), false, Workspace::Personal,
         );
         rebuild_bookmarks_bar(
             &bm_bar_box, &state, &stack, &h_tab_strip, &v_tab_strip, &omnibox, &reload_btn, &progress_bar,
@@ -2209,5 +2255,6 @@ fn main() {
         window.present();
     });
 
-    app.run();
+    let empty_args: [&str; 0] = [];
+    app.run_with_args(&empty_args);
 }

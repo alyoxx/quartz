@@ -56,12 +56,18 @@ export function App() {
 
   const [engines, setEngines] = useState<SearchEngine[]>(INITIAL_ENGINES);
   const [defaultEngineId, setDefaultEngineId] = useState<EngineId>('meta');
-  const [installMode, setInstallMode] = useState<'instant' | 'github'>('instant');
+  const [installMode, setInstallMode] = useState<'instant' | 'github' | 'upgrade'>('instant');
   const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
   const [imageError, setImageError] = useState<boolean>(false);
 
   const LOCAL_INSTALL_COMMAND = 'bash ~/Downloads/install-quartz.sh';
-  const activeCommand = installMode === 'instant' ? LOCAL_INSTALL_COMMAND : GITHUB_INSTALL_COMMAND;
+  const UPGRADE_COMMAND = 'qb upgrade';
+  const activeCommand =
+    installMode === 'instant'
+      ? LOCAL_INSTALL_COMMAND
+      : installMode === 'github'
+        ? GITHUB_INSTALL_COMMAND
+        : UPGRADE_COMMAND;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -291,6 +297,17 @@ export function App() {
                     >
                       {isAr ? 'أمر GitHub' : 'GitHub Curl'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setInstallMode('upgrade')}
+                      className={`px-3 py-1 rounded-full font-medium transition-colors whitespace-nowrap ${
+                        installMode === 'upgrade'
+                          ? 'bg-white dark:bg-[#232938] text-[#1D1D1F] dark:text-white shadow-2xs'
+                          : 'text-[#5F6368] dark:text-[#A1A1A6]'
+                      }`}
+                    >
+                      {isAr ? 'تحديث (qb upgrade)' : 'Upgrade (qb)'}
+                    </button>
                   </div>
 
                   <button
@@ -338,9 +355,13 @@ export function App() {
                       ? isAr
                         ? 'يعمل فوراً: حمّل install-quartz.sh ثم نفّذ الأمر أعلاه (يبني .deb أو .rpm أو .AppImage تلقائياً)'
                         : 'Works immediately: download install-quartz.sh and run the command above (.deb / .rpm / .AppImage)'
-                      : isAr
-                        ? 'يكتشف توزيعتك تلقائياً ويثبّت الحزمة المناسبة من github.com/alyoxx/quartz'
-                        : 'Auto-detects your distro and installs .deb, .rpm, or .AppImage from github.com/alyoxx/quartz'}
+                      : installMode === 'github'
+                        ? isAr
+                          ? 'يكتشف توزيعتك تلقائياً ويثبّت الحزمة المناسبة من github.com/alyoxx/quartz'
+                          : 'Auto-detects your distro and installs .deb, .rpm, or .AppImage from github.com/alyoxx/quartz'
+                        : isAr
+                          ? 'يُحدّث المتصفح لأحدث إصدار مباشرة من الطرفية (يعمل مع qb upgrade أو quartz-browser upgrade)'
+                          : 'Upgrades Quartz Browser directly from terminal (supports qb upgrade or quartz-browser upgrade)'}
                   </span>
                 </div>
               </div>

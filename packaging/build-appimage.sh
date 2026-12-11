@@ -11,6 +11,7 @@ mkdir -p "$APPDIR/usr/share/applications"
 mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 
 install -m 755 "target/release/quartz-browser" "$APPDIR/usr/bin/quartz-browser"
+ln -sf quartz-browser "$APPDIR/usr/bin/qb"
 install -m 644 "packaging/quartz-browser.desktop" "$APPDIR/quartz-browser.desktop"
 install -m 644 "packaging/quartz-browser.desktop" "$APPDIR/usr/share/applications/quartz-browser.desktop"
 install -m 644 "packaging/quartz-browser.svg" "$APPDIR/quartz-browser.svg"

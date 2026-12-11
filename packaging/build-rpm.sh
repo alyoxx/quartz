@@ -26,11 +26,13 @@ mkdir -p %{buildroot}/usr/local/bin
 mkdir -p %{buildroot}/usr/share/applications
 mkdir -p %{buildroot}/usr/share/icons/hicolor/scalable/apps
 install -m 755 $PWD/target/release/quartz-browser %{buildroot}/usr/local/bin/quartz-browser
+ln -sf quartz-browser %{buildroot}/usr/local/bin/qb
 install -m 644 $PWD/packaging/quartz-browser.desktop %{buildroot}/usr/share/applications/quartz-browser.desktop
 install -m 644 $PWD/packaging/quartz-browser.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/quartz-browser.svg
 
 %files
 /usr/local/bin/quartz-browser
+/usr/local/bin/qb
 /usr/share/applications/quartz-browser.desktop
 /usr/share/icons/hicolor/scalable/apps/quartz-browser.svg
 EOF
